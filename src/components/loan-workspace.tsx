@@ -45,7 +45,7 @@ function LoanWorkspaceInner({ activeTab, onTabChange }: Props) {
   const [error, setError] = useState<string | null>(null);
   const borrowing = useQuery(api.loans.listBorrowing, profileReady ? {} : "skip");
   const incoming = useQuery(api.loans.listIncoming, profileReady ? {} : "skip");
-  const pendingCount = incoming?.filter((loan) => loan.status === "requested").length ?? 0;
+  const pendingCount = incoming?.filter((loan) => loan.status === "requested" || loan.status === "returnRequested").length ?? 0;
 
   useEffect(() => {
     let active = true;
@@ -104,7 +104,7 @@ function LoanWorkspaceInner({ activeTab, onTabChange }: Props) {
       {pendingCount > 0 && (
         <div className="pending-summary" role="status" data-pending-count={pendingCount}>
           <strong>{pendingCount}</strong>{" "}
-          {pendingCount === 1 ? "request is" : "requests are"} waiting for your review.
+          {pendingCount === 1 ? "action is" : "actions are"} waiting for your review.
           <button className="link-action" type="button" onClick={() => onTabChange("incoming")}>
             Review now
           </button>

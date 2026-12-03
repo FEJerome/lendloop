@@ -29,6 +29,12 @@ function utcToday() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function utcAfterDays(days) {
+  const parsed = new Date();
+  parsed.setUTCDate(parsed.getUTCDate() + days);
+  return parsed.toISOString().slice(0, 10);
+}
+
 function monitor(page, name) {
   page.on("console", (message) => {
     if (message.type() === "error") summary.consoleErrors.push({ page: name, text: message.text() });
@@ -317,21 +323,35 @@ try {
   await capture(b, "01-invalid-past-date.png", { width: 1440, height: 900 });
   summary.assertions.push("date: past start shows product-owned inline error without success");
 
-  await dateDialog.getByLabel("Start date (UTC)").fill("2999-01-01");
-  await dateDialog.getByLabel("End date (UTC)").fill("2999-01-01");
-  await dateDialog.getByLabel("Start date (UTC)").fill("2999-01-02");
-  assert.equal(await dateDialog.getByLabel("End date (UTC)").inputValue(), "2999-01-01");
-  assert.equal(await dateDialog.getByLabel("End date (UTC)").getAttribute("min"), "2999-01-02");
+  await dateDialog.getByLabel("Start date (UTC)").fill(utcAfterDays(40));
+  await dateDialog.getByLabel("End date (UTC)").fill(utcAfterDays(40));
+  await dateDialog.getByLabel("Start date (UTC)").fill(utcAfterDays(41));
+  assert.equal(await dateDialog.getByLabel("End date (UTC)").inputValue(), utcAfterDays(40));
+  assert.equal(await dateDialog.getByLabel("End date (UTC)").getAttribute("min"), utcAfterDays(41));
   await dateDialog.getByText("End date must be on or after the start date.", { exact: true }).waitFor();
   assert.equal(await dateDialog.getByText("Request sent.", { exact: true }).count(), 0);
   summary.assertions.push("date: advancing start immediately preserves end, updates min, and shows inline range error without a write");
 
-  await dateDialog.getByLabel("Start date (UTC)").fill("2999-01-02");
-  assert.equal(await dateDialog.getByLabel("End date (UTC)").getAttribute("min"), "2999-01-02");
-  await dateDialog.getByLabel("End date (UTC)").fill("2999-01-01");
+  await dateDialog.getByLabel("Start date (UTC)").fill(utcAfterDays(41));
+  assert.equal(await dateDialog.getByLabel("End date (UTC)").getAttribute("min"), utcAfterDays(41));
+  await dateDialog.getByLabel("End date (UTC)").fill(utcAfterDays(40));
   await dateDialog.getByRole("button", { name: "Send loan request", exact: true }).click();
   await dateDialog.getByText("End date must be on or after the start date.", { exact: true }).waitFor();
   summary.assertions.push("date: end minimum follows start and reversed range is rejected inline");
+
+  await dateDialog.getByLabel("Start date (UTC)").fill(utcAfterDays(800));
+  await dateDialog.getByLabel("End date (UTC)").fill(utcAfterDays(801));
+  await dateDialog.getByRole("button", { name: "Send loan request", exact: true }).click();
+  await dateDialog.getByText("Start date cannot be more than one year from today.", { exact: true }).waitFor();
+  assert.equal(await dateDialog.getByText("Request sent.", { exact: true }).count(), 0);
+  summary.assertions.push("date: start beyond one year is rejected inline without a write");
+
+  await dateDialog.getByLabel("Start date (UTC)").fill(utcToday());
+  await dateDialog.getByLabel("End date (UTC)").fill(utcAfterDays(120));
+  await dateDialog.getByRole("button", { name: "Send loan request", exact: true }).click();
+  await dateDialog.getByText("Loan period cannot exceed 90 days.", { exact: true }).waitFor();
+  assert.equal(await dateDialog.getByText("Request sent.", { exact: true }).count(), 0);
+  summary.assertions.push("date: a span over 90 days is rejected inline without a write");
 
   await dateDialog.getByLabel("Start date (UTC)").fill(today);
   await dateDialog.getByLabel("End date (UTC)").fill(today);
@@ -418,6 +438,9 @@ try {
   await b.getByText("Awaiting lender confirmation", { exact: true }).waitFor();
   await b.getByText("Return requested. The lender can now confirm receipt.", { exact: true }).waitFor();
   await assertActiveStatus(a, "Return pending");
+  // F4: returns awaiting confirmation count toward A's actionable badge.
+  await waitForPendingCount(a, initialPending + 1);
+  summary.assertions.push("pending signal: return-pending is counted in A's actionable badge");
   await assertPublicPresence(anonymous, false);
   await capture(b, "05-b-return-pending.png", { width: 1440, height: 900 });
   await capture(a, "06-a-confirm-return.png", { width: 1440, height: 900 });
@@ -431,7 +454,7 @@ try {
   await capture(b, "07-b-return-history.png", { width: 1440, height: 900 });
   summary.assertions.push("two-step return: A confirms receipt, status becomes Returned, and public availability is restored");
 
-  await submitValidRequest(b, "2999-01-01", "2999-01-02");
+  await submitValidRequest(b, utcAfterDays(7), utcAfterDays(8));
   await assertActiveStatus(a, "Requested");
   await newestActive(a).getByRole("button", { name: "Approve", exact: true }).click();
   await assertActiveStatus(a, "Approved");
@@ -443,7 +466,7 @@ try {
   await assertPublicPresence(anonymous, true);
   summary.assertions.push("one-step return: A marks returned directly from Approved and restores availability");
 
-  await submitValidRequest(b, "2999-01-03", "2999-01-04");
+  await submitValidRequest(b, utcAfterDays(9), utcAfterDays(10));
   await assertActiveStatus(a, "Requested");
   await newestActive(a).getByRole("button", { name: "Reject", exact: true }).click();
   await assertHistoryStatus(a, "Rejected");
@@ -451,7 +474,7 @@ try {
   await assertPublicPresence(anonymous, true);
   summary.assertions.push("rejection: A rejects a pending request without changing availability");
 
-  await submitValidRequest(b, "2999-01-05", "2999-01-06");
+  await submitValidRequest(b, utcAfterDays(11), utcAfterDays(12));
   await newestActive(b).getByRole("button", { name: "Cancel request", exact: true }).click();
   await b.getByText("Request cancelled. Listing availability was unchanged.", { exact: true }).waitFor();
   await assertHistoryStatus(b, "Cancelled");
@@ -459,7 +482,7 @@ try {
   await assertPublicPresence(anonymous, true);
   summary.assertions.push("pending cancellation: B cancels without changing availability");
 
-  await submitValidRequest(b, "2999-01-07", "2999-01-08");
+  await submitValidRequest(b, utcAfterDays(13), utcAfterDays(14));
   await assertActiveStatus(a, "Requested");
   await newestActive(a).getByRole("button", { name: "Approve", exact: true }).click();
   await assertActiveStatus(a, "Approved");
@@ -471,7 +494,7 @@ try {
   await assertPublicPresence(anonymous, true);
   summary.assertions.push("approved cancellation: either-party path restores availability");
 
-  await submitValidRequest(b, "2999-01-09", "2999-01-10");
+  await submitValidRequest(b, utcAfterDays(15), utcAfterDays(16));
   await assertActiveStatus(a, "Requested");
   await newestActive(a).getByRole("button", { name: "Reject", exact: true }).click();
   await assertHistoryStatus(a, "Rejected");

@@ -32,7 +32,7 @@ Success means that all required behavior is implemented and verified. Bonus feat
 - Browse all tools and filter by category.
 - Switch between `Browse tools` and `My workshop`; at 1024px and wider the two items form a left sidebar, below that they become top tabs. Anonymous visitors do not see `My workshop`.
 - Use `My listings`, `My requests`, and `Incoming requests` views; request lists split into Active and collapsed History groups, five rows per page with Load more.
-- See a real-time count of pending incoming requests in the `Incoming requests` tab badge and a workshop summary.
+- See a real-time count of actionable incoming items (new requests and returns awaiting confirmation) in the `Incoming requests` tab badge and a workshop summary.
 
 ### Administrators
 
@@ -105,7 +105,7 @@ Rules:
 - Users cannot request their own listing.
 - A borrower may have only one active loan (`requested` / `approved` / `returnRequested`) per listing at a time; re-request is allowed after the previous loan reaches a terminal state. This is enforced in the Convex mutation, not only in the UI.
 - Multiple borrowers may hold pending requests for one listing. Approving one automatically rejects other pending requests with truly conflicting date windows (overlap), except handoffs where one loan's `endDate` equals another's `startDate`; two requests for the exact same single day always conflict. Non-conflicting requests stay queued, and no second approval can allocate an unavailable listing.
-- The date range must be valid.
+- The date range must be valid: real UTC dates, start not before today, end on or after start, start at most one year from today, and span at most 90 days (ceilings ruled by the user on 2026-12-03).
 - Every transition validates current state, actor, and resource ownership.
 - Admin visibility does not make an admin a loan participant; approval/rejection remains with the listing owner, return requests with the borrower, and return confirmation or one-step return with the lender.
 

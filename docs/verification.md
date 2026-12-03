@@ -230,3 +230,13 @@ Three non-blocking suggestions were applied as single-point fixes afterward (ind
 
 Final user role/visual approval remains the gate before any commit.
 
+
+## 11. F1 (date ceilings) and F4 (return-pending badge) — 2026-12-03
+
+User-ruled increments: start date ≤ today + 365 days, loan span ≤ 90 days (`convex/lib/loanDates.ts`, product-owned frontend hints + authoritative backend UTC validation); `returnRequested` loans now count toward the lender's actionable badge ("actions" wording).
+
+Post-fix verification on the final environment: **64/64 contracts** (new LOAN-DATE-13/14 with zero-write and boundary-acceptance assertions), **23/23 mutation-red** (new probes `loan-date-ceiling-removed`, `loan-date-span-removed`, signatures spot-checked), **28/28 real A/B assertions** (`test-results/loans/2026-12-03T06-45-39.535Z/result.json`, zero console/cleanup errors), **7/7 A baseline**, anonymous PASS (5 rows), lint/typecheck/build PASS, audit 0. Known environment boundary: the Convex control plane is unreachable without the proxy, so the updated backend function is **not yet pushed**; frontend inline validation is live, backend logic is covered by contracts + mutation probes, and a real-backend rejection rerun is queued after the push.
+
+Independent focused re-review (fresh K3 High `LendLoop-F1F4窄复验`, agentId `ae8cdf33`): **PASS**, no blocking finding. It independently reran 64/64 contracts (LOAN-DATE-13/14 confirmed executed, not skipped), 23/23 mutation-red (`test-results/mutations/2026-12-03T07-01-10.656Z-8978426e`), 28/28 real A/B (`test-results/loans/2026-12-03T07-02-21.393Z/result.json`), 7/7 A baseline, anonymous, lint/typecheck/audit, and the stop-build-restart cycle (final dev HTTP 200). Two non-blocking nits were applied as single-point fixes afterward and re-verified (64/64, lint/typecheck clean): `startMaximum` now reuses `MAX_START_OFFSET_DAYS` instead of a literal 365; the nav badge `aria-label` now reads "pending actions" to match the F4 semantics.
+
+Final user final review remains the gate; the F1 backend push is pending network access to the Convex control plane.

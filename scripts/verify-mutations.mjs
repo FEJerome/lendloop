@@ -198,6 +198,24 @@ const mutations = [
     testName: "LOAN-DATE-12",
     expectedFailure: "Cross-listing request counted as conflict",
   },
+  {
+    id: "loan-date-ceiling-removed",
+    file: "convex/lib/loanDates.ts",
+    from: "  if (startDate > addUtcDays(today, MAX_START_OFFSET_DAYS)) {",
+    to: "  if (false) {",
+    testFile: "tests/contract/loans.test.ts",
+    testName: "LOAN-DATE-13",
+    expectedFailure: "Start beyond one year was accepted",
+  },
+  {
+    id: "loan-date-span-removed",
+    file: "convex/lib/loanDates.ts",
+    from: "  if (spanDays > MAX_LOAN_SPAN_DAYS) {",
+    to: "  if (false) {",
+    testFile: "tests/contract/loans.test.ts",
+    testName: "LOAN-DATE-14",
+    expectedFailure: "91-day loan was accepted",
+  },
 ];
 
 async function runVitest(variantRoot, mutation) {

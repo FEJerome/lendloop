@@ -25,7 +25,8 @@ function LoopMark() {
 function usePendingReviewCount() {
   const currentUser = useQuery(api.users.current, {});
   const incoming = useQuery(api.loans.listIncoming, currentUser ? {} : "skip");
-  return incoming?.filter((loan) => loan.status === "requested").length ?? 0;
+  // Actionable items for the lender: new requests AND returns awaiting confirmation.
+  return incoming?.filter((loan) => loan.status === "requested" || loan.status === "returnRequested").length ?? 0;
 }
 
 function EnsureProfile() {
@@ -42,7 +43,7 @@ function GlobalPendingReview({ onReview }: { onReview: () => void }) {
   return (
     <div className="pending-summary pending-summary-global" role="status" data-pending-count={pendingCount}>
       <strong>{pendingCount}</strong>{" "}
-      {pendingCount === 1 ? "request is" : "requests are"} waiting for your review.
+      {pendingCount === 1 ? "action is" : "actions are"} waiting for your review.
       <button className="link-action" type="button" onClick={onReview}>Review now</button>
     </div>
   );
@@ -52,7 +53,7 @@ function NavPendingBadge() {
   const pendingCount = usePendingReviewCount();
   if (pendingCount === 0) return null;
   return (
-    <span className="tab-badge" data-pending-count={pendingCount} aria-label={`${pendingCount} pending requests`}>
+    <span className="tab-badge" data-pending-count={pendingCount} aria-label={`${pendingCount} pending actions`}>
       {pendingCount}
     </span>
   );

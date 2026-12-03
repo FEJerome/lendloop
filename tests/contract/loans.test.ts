@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
-import { todayUtc, validateLoanDates, loanRangesConflict, findConflictingRequests } from "../../convex/lib/loanDates";
+import { todayUtc, addUtcDays, validateLoanDates, loanRangesConflict, findConflictingRequests } from "../../convex/lib/loanDates";
 import { loanCompletionMessage, RETURN_REQUESTED_MESSAGE } from "../../src/lib/loan-feedback";
 import { createTest, identities } from "../helpers/convex";
 
 const charlie = { subject: "test-charlie", name: "Charlie Example" } as const;
 const dana = { subject: "test-dana", name: "Dana Example" } as const;
 const noProfile = { subject: "test-no-profile", name: "No Profile" } as const;
-const FUTURE_START = "2999-01-01";
-const FUTURE_END = "2999-01-02";
+// Relative windows keep every fixture legal under the one-year start ceiling.
+const FUTURE_START = addUtcDays(todayUtc(), 30);
+const FUTURE_END = addUtcDays(todayUtc(), 31);
 
 const actors = {
   borrower: identities.bob,
@@ -361,7 +362,7 @@ describe("LOAN-REQ and date contracts", () => {
 
   it("LOAN-DATE-02 rejects impossible dates through the real helper without rollover", () => {
     for (const value of ["2026-02-30", "2026-00-01", "2026-13-01", "2026-01-00", "2026-04-31"]) {
-      expect(validateLoanDates(value, "2999-12-31"), `Impossible date passed helper: ${value}`).toBe(
+      expect(validateLoanDates(value, FUTURE_END), `Impossible date passed helper: ${value}`).toBe(
         "Enter real calendar dates in YYYY-MM-DD format.",
       );
     }
@@ -422,6 +423,46 @@ describe("LOAN-REQ and date contracts", () => {
       "Start date cannot be before today (2026-11-26 UTC).",
     );
     expect(validateLoanDates("2026-11-26", "2026-11-26", now)).toBeNull();
+  });
+
+  it("LOAN-DATE-13 rejects starts beyond one year without writes and accepts the boundary", async () => {
+    const t = createTest();
+    const users = await seedUsers(t);
+    const listingId = await seedListing(t, users.alice);
+    const today = todayUtc();
+
+    await expectRejection(
+      requestLoan(t, listingId, identities.bob, addUtcDays(today, 366), addUtcDays(today, 367)),
+      "Start date cannot be more than one year from today.",
+      "Start beyond one year was accepted",
+    );
+    await expectNoLoanWrites(t, "Start beyond one year was accepted");
+    await expectRejection(
+      requestLoan(t, listingId, identities.bob, addUtcDays(today, 800), addUtcDays(today, 801)),
+      "Start date cannot be more than one year from today.",
+      "Absurd far-future start was accepted",
+    );
+    await expectNoLoanWrites(t, "Absurd far-future start was accepted");
+
+    const boundaryId = await requestLoan(t, listingId, identities.bob, addUtcDays(today, 365), addUtcDays(today, 365));
+    expect(await loanById(t, boundaryId)).toMatchObject({ startDate: addUtcDays(today, 365) });
+  });
+
+  it("LOAN-DATE-14 rejects spans over 90 days without writes and accepts exactly 90", async () => {
+    const t = createTest();
+    const users = await seedUsers(t);
+    const listingId = await seedListing(t, users.alice);
+    const today = todayUtc();
+
+    await expectRejection(
+      requestLoan(t, listingId, identities.bob, today, addUtcDays(today, 91)),
+      "Loan period cannot exceed 90 days.",
+      "91-day loan was accepted",
+    );
+    await expectNoLoanWrites(t, "91-day loan was accepted");
+
+    const id = await requestLoan(t, listingId, identities.bob, today, addUtcDays(today, 90));
+    expect(await loanById(t, id)).toMatchObject({ endDate: addUtcDays(today, 90) });
   });
 });
 
@@ -692,7 +733,7 @@ describe("LOAN-TXN availability and audit contracts", () => {
     const users = await seedUsers(t);
     const listingId = await seedListing(t, users.alice);
     const firstLoan = await requestLoan(t, listingId);
-    const secondLoan = await requestLoan(t, listingId, charlie, "2999-01-03", "2999-01-04");
+    const secondLoan = await requestLoan(t, listingId, charlie, addUtcDays(FUTURE_START, 2), addUtcDays(FUTURE_START, 3));
     const approval = await approveLoan(t, firstLoan);
 
     expect(approval.autoRejectedCount).toBe(0);
@@ -705,10 +746,10 @@ describe("LOAN-TXN availability and audit contracts", () => {
     const t = createTest();
     const users = await seedUsers(t);
     const listingId = await seedListing(t, users.alice);
-    const approvedLoan = await requestLoan(t, listingId, identities.bob, "2999-01-01", "2999-01-03");
-    const conflictingLoan = await requestLoan(t, listingId, charlie, "2999-01-02", "2999-01-04");
-    const secondConflict = await requestLoan(t, listingId, dana, "2999-01-01", "2999-01-02");
-    const handoffLoan = await requestLoan(t, listingId, identities.admin, "2999-01-03", "2999-01-05");
+    const approvedLoan = await requestLoan(t, listingId, identities.bob, FUTURE_START, addUtcDays(FUTURE_START, 2));
+    const conflictingLoan = await requestLoan(t, listingId, charlie, addUtcDays(FUTURE_START, 1), addUtcDays(FUTURE_START, 3));
+    const secondConflict = await requestLoan(t, listingId, dana, FUTURE_START, addUtcDays(FUTURE_START, 1));
+    const handoffLoan = await requestLoan(t, listingId, identities.admin, addUtcDays(FUTURE_START, 2), addUtcDays(FUTURE_START, 4));
 
     const approval = await approveLoan(t, approvedLoan);
 
@@ -727,8 +768,8 @@ describe("LOAN-TXN availability and audit contracts", () => {
     const sameDay = createTest();
     const sameDayUsers = await seedUsers(sameDay);
     const sameDayListing = await seedListing(sameDay, sameDayUsers.alice);
-    const firstSingle = await requestLoan(sameDay, sameDayListing, identities.bob, "2999-01-01", "2999-01-01");
-    const secondSingle = await requestLoan(sameDay, sameDayListing, charlie, "2999-01-01", "2999-01-01");
+    const firstSingle = await requestLoan(sameDay, sameDayListing, identities.bob, FUTURE_START, FUTURE_START);
+    const secondSingle = await requestLoan(sameDay, sameDayListing, charlie, FUTURE_START, FUTURE_START);
     const sameDayApproval = await approveLoan(sameDay, firstSingle);
     expect(sameDayApproval.autoRejectedCount).toBe(1);
     expect(await loanById(sameDay, secondSingle)).toMatchObject({ status: "rejected" });
@@ -736,8 +777,8 @@ describe("LOAN-TXN availability and audit contracts", () => {
     const handoff = createTest();
     const handoffUsers = await seedUsers(handoff);
     const handoffListing = await seedListing(handoff, handoffUsers.alice);
-    const singleDay = await requestLoan(handoff, handoffListing, identities.bob, "2999-01-01", "2999-01-01");
-    const nextDay = await requestLoan(handoff, handoffListing, charlie, "2999-01-01", "2999-01-02");
+    const singleDay = await requestLoan(handoff, handoffListing, identities.bob, FUTURE_START, FUTURE_START);
+    const nextDay = await requestLoan(handoff, handoffListing, charlie, FUTURE_START, addUtcDays(FUTURE_START, 1));
     const handoffApproval = await approveLoan(handoff, singleDay);
     expect(handoffApproval.autoRejectedCount).toBe(0);
     expect(await loanById(handoff, nextDay), "Single-day handoff request was auto-rejected").toMatchObject({ status: "requested" });

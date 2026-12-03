@@ -4,7 +4,7 @@ import { useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 import type { Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
-import { todayUtc, validateLoanDates } from "../../convex/lib/loanDates";
+import { todayUtc, addUtcDays, validateLoanDates, MAX_START_OFFSET_DAYS, MAX_LOAN_SPAN_DAYS } from "../../convex/lib/loanDates";
 import { humanError } from "@/lib/errors";
 import { showMyRequests } from "@/lib/workshop-events";
 
@@ -22,6 +22,8 @@ export function LoanRequestForm({ listing, onClose }: Props) {
   const [succeeded, setSucceeded] = useState(false);
   const today = todayUtc();
   const endMinimum = startDate && startDate >= today ? startDate : today;
+  const startMaximum = addUtcDays(today, MAX_START_OFFSET_DAYS);
+  const endMaximum = addUtcDays(startDate && startDate >= today ? startDate : today, MAX_LOAN_SPAN_DAYS);
 
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
@@ -42,6 +44,7 @@ export function LoanRequestForm({ listing, onClose }: Props) {
       const dateError = validateLoanDates(startDate, endDate, new Date());
       if (dateError?.startsWith("Start date")) nextErrors.start = dateError;
       else if (dateError?.startsWith("End date")) nextErrors.end = dateError;
+      else if (dateError?.startsWith("Loan period")) nextErrors.end = dateError;
       else if (dateError) {
         nextErrors.start = dateError;
         nextErrors.end = dateError;
@@ -82,6 +85,7 @@ export function LoanRequestForm({ listing, onClose }: Props) {
                 type="date"
                 value={startDate}
                 min={today}
+                max={startMaximum}
                 required
                 autoFocus
                 aria-describedby="start-date-error"
@@ -111,6 +115,7 @@ export function LoanRequestForm({ listing, onClose }: Props) {
                 type="date"
                 value={endDate}
                 min={endMinimum}
+                max={endMaximum}
                 required
                 aria-describedby="end-date-error"
                 onChange={(event) => {
@@ -120,7 +125,7 @@ export function LoanRequestForm({ listing, onClose }: Props) {
               />
               {errors.end && <span className="field-error" id="end-date-error" role="alert">{errors.end}</span>}
             </label>
-            <p className="field-hint">Start cannot be before today. End must be on or after start; manual entry is checked too.</p>
+            <p className="field-hint">Start within one year, loans up to {MAX_LOAN_SPAN_DAYS} days. End must be on or after start; manual entry is checked too.</p>
             {errors.form && <p className="form-error" role="alert">{errors.form}</p>}
             <button className="primary-action" type="submit" disabled={submitting}>
               {submitting ? "Sending request…" : "Send loan request"}

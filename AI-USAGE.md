@@ -4,7 +4,7 @@
 
 ## Current stage
 
-Planning, requirement analysis, repository documentation, and the implementation milestones have involved Kimi K3.1 Pro. A separate role-based walkthrough used a K2.8 execution agent for bounded browser operations and evidence collection, with the orchestrator reviewing its findings rather than accepting them as a verdict. The current development build includes real Clerk sessions, Convex user profiles, live public and owner-scoped listings, category filtering, and a complete loans vertical slice with requests, decisions, cancellation, return, allocation, audit events, and frontend/backend UTC date validation. Independent review and final user role/visual approval for loans remain pending. Admin and automation remain unimplemented.
+Planning, requirement analysis, repository documentation, and implementation are orchestrated by the main session (Kimi K3.1 Pro), with fresh K3 High background sessions for implementation and independent review (never resumed, never inheriting the main model). The loans vertical slice, application shell, real-time actionable badge, and the exploration-driven fixes have passed **two independent K3 High focused re-reviews plus the user's role/visual approval (2026-12-03)**. The verified baseline is committed and pushed to the owner's **private** GitHub repository (`547186f`). The F1 (date ceilings: start within one year, span ≤90 days) and F4 (return-pending counted in the actionable badge) increments are implemented and verified; pushing the F1 backend function to the Convex control plane is pending network access. Admin and n8n automation are being implemented next; publication, deployment, and formal job application remain separate owner approvals.
 
 ## Human responsibilities demonstrated so far
 
@@ -19,6 +19,17 @@ Planning, requirement analysis, repository documentation, and the implementation
 - Requested a role-based user walkthrough and explicitly authorized one named synthetic publication fixture.
 - Chose nullable semantics for the anonymous current-profile query.
 - Retains separate approval for account registration, payment, publication, and formal job application.
+- Ruled the F1 date ceilings and the F4 actionable-badge semantics (2026-12-03), performed the final role/visual approval of the baseline, and authorized commit+push to a private repository.
+- Chose to retain the accidentally published `Valid Name` listing as the designated real soft-delete acceptance object for the future admin feature.
+- Authorized autonomous implementation with a single final review (2026-12-03): the orchestrator proceeds without step-by-step judgments, logs every autonomous decision, and leaves publication/deployment/application as separate approvals.
+
+## Collaboration model evolution (2026-12)
+
+- **Tiered review ("inspect the seal, not every brick")**: the owner approves only irreversible decisions (schema, state machine, authorization, external contracts, publication); each finished slice ships a "review pack" (file map, decision log with explicitly flagged autonomous choices, 1–3 five-minute spot checks); mechanical fixes need only outcome reports.
+- **Two-stage verification**: implementation self-check, then a fresh independent reviewer reruns every command; verdicts (including BLOCKED) are preserved, never rewritten.
+- **Zero-context exploration**: a fresh agent with no source-code knowledge explores as a real user; the orchestrator re-verifies each finding, discards false positives, and converts real defects into regressions. The explorer's accidental listing publication was self-reported and retained for the record.
+- **Autonomous windows**: when the owner is away, in-contract fixes proceed while semantic/publication decisions are parked in a written pending-decision list for later clearance.
+- Model routing: main session = Kimi K3.1 Pro; all background implementation/review sessions = freshly created K3 High; DeepSeek disabled by owner policy since 2026-12-01.
 
 ## AI responsibilities demonstrated so far
 

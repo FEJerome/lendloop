@@ -4,6 +4,15 @@ export function todayUtc(now = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
+export function addUtcDays(dateOnly: string, days: number): string {
+  const parsed = new Date(`${dateOnly}T00:00:00.000Z`);
+  parsed.setUTCDate(parsed.getUTCDate() + days);
+  return parsed.toISOString().slice(0, 10);
+}
+
+export const MAX_START_OFFSET_DAYS = 365;
+export const MAX_LOAN_SPAN_DAYS = 90;
+
 export function isRealDateOnly(value: string): boolean {
   if (!DATE_ONLY_PATTERN.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -20,6 +29,14 @@ export function validateLoanDates(startDate: string, endDate: string, now = new 
   }
   if (endDate < startDate) {
     return "End date must be on or after the start date.";
+  }
+  // User-ruled ceilings (2026-12-03): starts at most one year out, loans at most 90 days.
+  if (startDate > addUtcDays(today, MAX_START_OFFSET_DAYS)) {
+    return "Start date cannot be more than one year from today.";
+  }
+  const spanDays = (Date.parse(`${endDate}T00:00:00.000Z`) - Date.parse(`${startDate}T00:00:00.000Z`)) / 86_400_000;
+  if (spanDays > MAX_LOAN_SPAN_DAYS) {
+    return `Loan period cannot exceed ${MAX_LOAN_SPAN_DAYS} days.`;
   }
   return null;
 }

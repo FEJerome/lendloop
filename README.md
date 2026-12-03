@@ -18,6 +18,8 @@ LendLoop is a neighborhood tool-lending application built as a full-stack take-h
 - [Loans task-level contract](docs/features/loans-contract-draft.md)
 - [Planned architecture](docs/architecture.md)
 - [Verification record](docs/verification.md)
+- [Production notes and known gaps](docs/production-notes.md)
+- [Contributing and verification commands](CONTRIBUTING.md)
 - [AI usage and human review](AI-USAGE.md)
 - [Chinese project field notes](docs/process/collaboration-history.zh.md) — internal working record; requires privacy and secret review before publication
 
@@ -51,7 +53,7 @@ npm test
 npm run test:mutations
 ```
 
-The mutation runner copies the relevant source into ignored `test-results/` directories and proves that six critical defects make their targeted contracts fail with defect-specific assertion signatures. It does not modify the implementation under test.
+The mutation runner copies the relevant source into ignored `test-results/` directories and proves that each defect probe registered in `scripts/verify-mutations.mjs` makes its targeted contract fail with a defect-specific assertion signature. It does not modify the implementation under test.
 
 Stop the development server before running `npm run build`; do not let a production build and an active development server share the same `.next` directory.
 

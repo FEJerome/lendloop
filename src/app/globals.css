@@ -1249,3 +1249,60 @@ a:focus-visible {
     font-size: 28px;
   }
 }
+
+/* Admin console */
+
+.admin-section {
+  margin-top: 32px;
+}
+
+.admin-section h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.admin-table th {
+  background: var(--paper-deep);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-table tr[data-deleted] td {
+  color: var(--muted);
+}
+
+.admin-settings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.admin-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

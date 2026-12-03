@@ -55,3 +55,10 @@ Every admin function rejects non-admin callers (including anonymous) with `Admin
 - Soft delete does NOT cancel active loans (requirements: no silent cascade); historical availability rules already handle deleted listings.
 - `Valid Name` (accidental exploration listing) is retained as the designated real soft-delete acceptance object (user-ruled 2026-12-03).
 - Settings reads never require a seed row; first write creates the singleton.
+
+### Implementation addenda (2026-12-03, accepted by the orchestrator)
+
+- **Two supporting read-only queries** `admin.listListings` / `admin.listUsers` were added: the contracted Listings and Users UI sections have no data source in the original five-function table. Both are admin-gated with explicit field whitelists (no clerkUserId) and the same rejection/zero-write tests. This is contract-UI enablement, not a semantic change.
+- **Anonymous callers** are rejected earlier by `requireCurrentUser` with "Not authenticated"; "Admin access required" applies to authenticated non-admin users. Both paths are tested with zero writes.
+- `convex/_generated/api.d.ts` was patched by hand to declare the admin module because `npx convex codegen` needs control-plane access (currently unreachable). Runtime dispatch uses `anyApi` and is unaffected; rerun `npx convex codegen` after network recovery to regenerate.
+- Soft delete has no confirmation dialog (contract did not require one); deleted rows show a disabled "Deleted" state rather than disappearing from the admin table.

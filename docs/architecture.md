@@ -1,6 +1,6 @@
 # Planned Architecture
 
-> Status: Next.js 15.5.29 and Clerk Core 3 authenticate real development users. The schema and `users.ensure/current`, `listings.listPublic/listMine/create`, and `loans.listBorrowing/listIncoming/request/approve/reject/cancel/markReturned` functions are deployed to the development deployment. Loans include immutable lender snapshots, participant-scoped views, atomic listing allocation and audit events, and UTC date validation. Independent review and final user role/visual approval remain pending. Admin, tunnels, and automation remain unimplemented. Update this document to match actual implementation; do not turn planned behavior into a verification claim.
+> Status: Next.js 15.5.29 and Clerk Core 3 authenticate real development users. The schema and `users.ensure/current`, `listings.listPublic/listMine/create`, and `loans.*` functions are deployed to the development deployment; loans include immutable lender snapshots, participant-scoped views, atomic listing allocation and audit events, and UTC date validation with the F1 ceilings (start ≤ today+365d, span ≤ 90d — backend push pending control-plane access). F4 return-pending loans count toward the lender's actionable badge. **Admin is implemented** (`convex/admin.ts`: listLoans/listListings/listUsers/softDeleteListing/setTrustedLender/getSettings/setOverdueReminderMode, all behind `requireAdmin`; `/admin` UI) with deterministic contract and mutation-red coverage; its real cloud walkthrough (including the `Valid Name` soft-delete acceptance) is pending Convex control-plane access. Tunnels and n8n automation remain unimplemented; their contract is `docs/features/automation-contract-draft.md`. Update this document to match actual implementation; do not turn planned behavior into a verification claim.
 
 ## 1. System shape
 
@@ -102,9 +102,7 @@ All protected queries and mutations must also reject anonymous callers and non-p
 
 ## 6. Delivery artifacts still to be created
 
-- Application scaffold and environment-variable template
-- Convex schema and function implementation
 - Docker Compose configuration for n8n
 - Exported workflow JSON without secrets
-- Automated authorization/state/automation tests
-- Reproducible setup commands and real verification evidence
+- Signed automation HTTP endpoints, notification dispatch action, and their tests
+- Live automation verification (round trip, retries, error workflow, replay)

@@ -59,6 +59,16 @@ function NavPendingBadge() {
   );
 }
 
+function AdminNavLink() {
+  const currentUser = useQuery(api.users.current, {});
+  if (currentUser?.role !== "admin") return null;
+  return (
+    <Link className="nav-item" href="/admin">
+      Admin
+    </Link>
+  );
+}
+
 function BrowseView() {
   return (
     <>
@@ -149,6 +159,7 @@ export function AppShell() {
               My workshop
               <NavPendingBadge />
             </button>
+            <AdminNavLink />
           </Show>
         </nav>
 

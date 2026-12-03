@@ -27,6 +27,14 @@ export async function requireCurrentUser(ctx: AuthCtx) {
   return user;
 }
 
+export async function requireAdmin(ctx: AuthCtx) {
+  const user = await requireCurrentUser(ctx);
+  if (user.role !== "admin") {
+    throw new ConvexError("Admin access required");
+  }
+  return user;
+}
+
 export async function ensureCurrentUser(ctx: MutationCtx) {
   const identity = await requireIdentity(ctx);
   const existing = await getCurrentUser(ctx);

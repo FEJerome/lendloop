@@ -4,7 +4,7 @@ Thanks for your interest. This document explains how to set up, verify, and prop
 
 ## Prerequisites
 
-- Node.js 24+ and npm
+- Node.js 20.9+ and npm
 - A free [Clerk](https://clerk.com) development instance and a free [Convex](https://convex.dev) dev deployment
 - Chrome (for the real-browser verification suites)
 

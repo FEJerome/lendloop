@@ -216,6 +216,24 @@ const mutations = [
     testName: "LOAN-DATE-14",
     expectedFailure: "91-day loan was accepted",
   },
+  {
+    id: "admin-soft-delete-non-admin-allowed",
+    file: "convex/admin.ts",
+    from: "    await requireAdmin(ctx);\n    const listing = await ctx.db.get(args.listingId);",
+    to: "    const listing = await ctx.db.get(args.listingId);",
+    testFile: "tests/contract/admin.test.ts",
+    testName: "ADMIN-AUTH-02",
+    expectedFailure: "Non-admin softDeleteListing unexpectedly succeeded",
+  },
+  {
+    id: "admin-settings-write-non-admin-allowed",
+    file: "convex/admin.ts",
+    from: "    const admin = await requireAdmin(ctx);",
+    to: '    const admin = (await ctx.db.query("users").collect())[0]!;',
+    testFile: "tests/contract/admin.test.ts",
+    testName: "ADMIN-AUTH-02",
+    expectedFailure: "Non-admin setOverdueReminderMode unexpectedly succeeded",
+  },
 ];
 
 async function runVitest(variantRoot, mutation) {

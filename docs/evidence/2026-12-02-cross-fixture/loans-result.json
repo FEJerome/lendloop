@@ -1,0 +1,170 @@
+{
+  "check": "LOAN-LIVE-AB-UX",
+  "generatedAt": "2026-12-02T03:47:02.104Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "listingName": "Test Cordless Drill",
+  "result": "PASS",
+  "assertions": [
+    "anonymous: target listing is available, workshop navigation and request area are absent",
+    "cross-listing setup: B has a real pending request on Ab before the Drill request",
+    "date: past start shows product-owned inline error without success",
+    "date: advancing start immediately preserves end, updates min, and shows inline range error without a write",
+    "date: end minimum follows start and reversed range is rejected inline",
+    "request: same-day valid request appears once in My requests Active",
+    "duplicate prevention: B sees Requested state instead of another request action for the same tool",
+    "pending signal: badge and summary count rose from 2 to 3 for A without a reload",
+    "pending signal: global banner and workshop nav badge appear on Browse tools without a reload",
+    "pending signal: global Review now opens Incoming requests",
+    "approval preview: a real same-window request on another listing is not counted on either card",
+    "approval: A approves B and public availability is removed",
+    "two-step return: B requests return, status becomes Return pending, listing stays unavailable",
+    "two-step return: A confirms receipt, status becomes Returned, and public availability is restored",
+    "one-step return: A marks returned directly from Approved and restores availability",
+    "rejection: A rejects a pending request without changing availability",
+    "pending cancellation: B cancels without changing availability",
+    "approved cancellation: either-party path restores availability",
+    "history volume: an additional terminal record was created for pagination coverage",
+    "list governance: Active excludes terminal states; History collapsed by default and pages 5 at a time (total 132)",
+    "navigation: 1440px sidebar sits left of the workshop and marks My workshop as current",
+    "navigation: 390px uses top tabs above content and neither view overflows horizontally",
+    "cross-listing cleanup: the Ab request is rejected without changing the Drill outcome"
+  ],
+  "screenshots": [
+    {
+      "file": "01-invalid-past-date.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1943
+      }
+    },
+    {
+      "file": "02-b-requested.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1018
+      }
+    },
+    {
+      "file": "03-a-pending-signal.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1088
+      }
+    },
+    {
+      "file": "04-a-approved.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1130
+      }
+    },
+    {
+      "file": "05-b-return-pending.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1090
+      }
+    },
+    {
+      "file": "06-a-confirm-return.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1130
+      }
+    },
+    {
+      "file": "07-b-return-history.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1707
+      }
+    },
+    {
+      "file": "08-b-history-pagination.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 2336
+      }
+    },
+    {
+      "file": "09-b-workshop-desktop.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 2336
+      }
+    },
+    {
+      "file": "10-b-workshop-mobile.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 373,
+        "height": 2859
+      }
+    },
+    {
+      "file": "11-b-browse-mobile.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 373,
+        "height": 3069
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "cleanupErrors": [],
+  "fixtureReset": false,
+  "initialPendingCount": 2
+}

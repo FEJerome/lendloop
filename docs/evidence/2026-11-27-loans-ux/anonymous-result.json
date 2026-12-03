@@ -1,0 +1,17 @@
+{
+  "check": "BASE-LIVE-ANONYMOUS",
+  "generatedAt": "2026-11-27T05:09:02.473Z",
+  "result": "PASS",
+  "publicRowCount": 4,
+  "publicFieldWhitelist": [
+    "_id",
+    "name",
+    "category",
+    "condition",
+    "description",
+    "status"
+  ],
+  "currentUser": null,
+  "listMineErrorData": "Not authenticated",
+  "createErrorData": "Not authenticated"
+}

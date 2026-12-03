@@ -1,0 +1,33 @@
+{
+  "check": "BASE-BROWSER-SMOKE",
+  "generatedAt": "2026-11-25T05:11:03.246Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "result": "FAIL",
+  "assertions": [
+    "anonymous: sign-in CTA visible and listing manager hidden",
+    "anonymous: category filter and empty state work",
+    "anonymous desktop: no horizontal overflow",
+    "anonymous mobile: no horizontal overflow"
+  ],
+  "screenshots": [
+    {
+      "file": "anonymous-desktop-1440.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      }
+    },
+    {
+      "file": "anonymous-mobile-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "devicePixelRatio": 1.0000000298023224
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "cleanupErrors": [],
+  "error": "Owner-scoped view leaked another user's listing: Test Cordless Drill\n\n1 !== 0\n"
+}

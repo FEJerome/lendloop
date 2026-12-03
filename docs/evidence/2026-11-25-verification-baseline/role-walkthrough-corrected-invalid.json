@@ -1,0 +1,36 @@
+{
+  "result": {
+    "before": {
+      "publicCount": 4,
+      "mineCount": 3
+    },
+    "lengthsBeforeClick": {
+      "name": "a",
+      "nameLen": 1,
+      "desc": "short",
+      "descLen": 5
+    },
+    "afterClick": {
+      "errors": [],
+      "successText": null,
+      "formValuesKept": {
+        "name": "a",
+        "desc": "short"
+      },
+      "publicCount": 4,
+      "mineCount": 3,
+      "publicNames": [
+        "Walkthrough A HammerSynthetic role-walkthrough fixture for validating the publish flow.DIY & repairGoodAvailable",
+        "AbToo short.DIY & repairGoodAvailable",
+        "Test B LadderSynthetic second-user fixture for the verification baseline.DIY & repairGoodAvailable",
+        "Test Cordless DrillTest listing for live LendLoop development verification.DIY & repairGoodAvailable"
+      ],
+      "mineNames": [
+        "Walkthrough A Hammer",
+        "Ab",
+        "Test Cordless Drill"
+      ]
+    }
+  },
+  "consoleErrors": []
+}

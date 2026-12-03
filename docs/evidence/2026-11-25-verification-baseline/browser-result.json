@@ -1,0 +1,16 @@
+{
+  "check": "BASE-BROWSER-SMOKE",
+  "generatedAt": "2026-11-25T02:57:45.433Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "result": "PASS",
+  "assertions": [
+    "anonymous: sign-in CTA visible and listing manager hidden",
+    "anonymous: category filter and empty state work",
+    "anonymous desktop: no horizontal overflow",
+    "anonymous mobile: no horizontal overflow",
+    "signed-in: profile initialized, publish enabled, owner-scoped listing view verified",
+    "signed-in desktop: no horizontal overflow",
+    "signed-in mobile: no horizontal overflow"
+  ],
+  "consoleErrors": []
+}

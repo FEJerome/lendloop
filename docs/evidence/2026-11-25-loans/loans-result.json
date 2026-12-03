@@ -1,0 +1,96 @@
+{
+  "check": "LOAN-LIVE-AB",
+  "generatedAt": "2026-11-25T11:07:38.430Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "listingName": "Walkthrough A Hammer",
+  "result": "PASS",
+  "assertions": [
+    "anonymous: target listing is available and request area is absent",
+    "date: past start shows product-owned inline error without success",
+    "date: advancing start immediately preserves end, updates min, and shows inline range error without a write",
+    "date: end minimum follows start and reversed range is rejected inline",
+    "request: same-day valid request appears once in My requests",
+    "approval: A approves B and public availability is removed",
+    "return: B returns and public availability is restored",
+    "rejection: A rejects a pending request without changing availability",
+    "pending cancellation: B cancels without changing availability",
+    "approved cancellation: either-party path restores availability",
+    "responsive: request views fit 390px without horizontal overflow"
+  ],
+  "screenshots": [
+    {
+      "file": "01-invalid-past-date.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 4849
+      }
+    },
+    {
+      "file": "02-b-requested.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 4983
+      }
+    },
+    {
+      "file": "03-a-incoming-requested.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 4964
+      }
+    },
+    {
+      "file": "04-a-approved.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 4897
+      }
+    },
+    {
+      "file": "05-b-returned.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 5025
+      }
+    },
+    {
+      "file": "06-b-mobile-requests.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 373,
+        "height": 7013
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "cleanupErrors": []
+}

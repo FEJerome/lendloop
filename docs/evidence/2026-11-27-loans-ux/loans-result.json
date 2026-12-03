@@ -1,0 +1,169 @@
+{
+  "check": "LOAN-LIVE-AB-UX",
+  "generatedAt": "2026-11-27T05:56:02.922Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "listingName": "Test Cordless Drill",
+  "result": "PASS",
+  "assertions": [
+    "anonymous: target listing is available, workshop navigation and request area are absent",
+    "pending signal: hidden while A has no pending incoming requests",
+    "date: past start shows product-owned inline error without success",
+    "date: advancing start immediately preserves end, updates min, and shows inline range error without a write",
+    "date: end minimum follows start and reversed range is rejected inline",
+    "request: same-day valid request appears once in My requests Active",
+    "duplicate prevention: B sees Requested state instead of another request action for the same tool",
+    "pending signal: badge and summary appear for A without a page reload after B submits",
+    "pending signal: global banner and workshop nav badge appear on Browse tools without a reload",
+    "pending signal: global Review now opens Incoming requests",
+    "approval preview: cross-listing requests are not counted in the auto-reject hint",
+    "approval: A approves B and public availability is removed",
+    "two-step return: B requests return, status becomes Return pending, listing stays unavailable",
+    "two-step return: A confirms receipt, status becomes Returned, and public availability is restored",
+    "one-step return: A marks returned directly from Approved and restores availability",
+    "rejection: A rejects a pending request without changing availability",
+    "pending cancellation: B cancels without changing availability",
+    "approved cancellation: either-party path restores availability",
+    "history volume: an additional terminal record was created for pagination coverage",
+    "list governance: Active excludes terminal states; History collapsed by default and pages 5 at a time (total 103)",
+    "navigation: 1440px sidebar sits left of the workshop and marks My workshop as current",
+    "navigation: 390px uses top tabs above content and neither view overflows horizontally"
+  ],
+  "screenshots": [
+    {
+      "file": "01-invalid-past-date.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1963
+      }
+    },
+    {
+      "file": "02-b-requested.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "03-a-pending-signal.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "04-a-approved.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "05-b-return-pending.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "06-a-confirm-return.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "07-b-return-history.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1502
+      }
+    },
+    {
+      "file": "08-b-history-pagination.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 2131
+      }
+    },
+    {
+      "file": "09-b-workshop-desktop.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 2131
+      }
+    },
+    {
+      "file": "10-b-workshop-mobile.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 373,
+        "height": 2569
+      }
+    },
+    {
+      "file": "11-b-browse-mobile.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 373,
+        "height": 3069
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "cleanupErrors": [],
+  "fixtureReset": true,
+  "initialPendingCount": 0
+}

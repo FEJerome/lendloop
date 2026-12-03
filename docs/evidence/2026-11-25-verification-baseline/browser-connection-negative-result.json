@@ -1,0 +1,11 @@
+{
+  "check": "BASE-BROWSER-SMOKE",
+  "generatedAt": "2026-11-25T05:21:22.963Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "result": "FAIL",
+  "assertions": [],
+  "screenshots": [],
+  "consoleErrors": [],
+  "cleanupErrors": [],
+  "error": "browserType.connectOverCDP: connect ECONNREFUSED 127.0.0.1:17361\nCall log:\n\u001b[2m  - <ws preparing> retrieving websocket url from http://127.0.0.1:17361\u001b[22m\n"
+}

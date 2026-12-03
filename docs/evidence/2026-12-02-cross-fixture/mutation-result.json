@@ -1,0 +1,197 @@
+{
+  "check": "MUTATION-RED",
+  "generatedAt": "2026-12-02T03:47:01.747Z",
+  "runId": "2026-12-02T03-47-01.744Z-bbd8ab14",
+  "result": "PASS",
+  "mutations": [
+    {
+      "id": "public-owner-leak",
+      "target": "convex/listings.ts",
+      "testFile": "tests/contract/listings.test.ts",
+      "testName": "BASE-PUB-01/02",
+      "expectedFailure": "Public response fields drifted",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\public-owner-leak.txt"
+    },
+    {
+      "id": "anonymous-create-auth-bypass",
+      "target": "convex/listings.ts",
+      "testFile": "tests/contract/users.test.ts",
+      "testName": "BASE-ID-04 rejects anonymous protected listing functions",
+      "expectedFailure": "Anonymous listing creation unexpectedly succeeded",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\anonymous-create-auth-bypass.txt"
+    },
+    {
+      "id": "owner-filter-removed",
+      "target": "convex/listings.ts",
+      "testFile": "tests/contract/listings.test.ts",
+      "testName": "BASE-MINE-01",
+      "expectedFailure": "Owner-scoped query leaked another owner's listing",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\owner-filter-removed.txt"
+    },
+    {
+      "id": "middleware-same-url-loop",
+      "target": "src/middleware.ts",
+      "testFile": "tests/contract/middleware.test.ts",
+      "testName": "BASE-MW-01/02",
+      "expectedFailure": "Same-URL rewrite header was not removed",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\middleware-same-url-loop.txt"
+    },
+    {
+      "id": "admin-demotion-removed",
+      "target": "convex/lib/auth.ts",
+      "testFile": "tests/contract/users.test.ts",
+      "testName": "BASE-ID-05",
+      "expectedFailure": "Admin role was not demoted after allowlist removal",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\admin-demotion-removed.txt"
+    },
+    {
+      "id": "epoch-deletion-exposed",
+      "target": "convex/listings.ts",
+      "testFile": "tests/contract/listings.test.ts",
+      "testName": "BASE-PUB-04",
+      "expectedFailure": "Epoch-zero soft-deleted listing became public",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\epoch-deletion-exposed.txt"
+    },
+    {
+      "id": "loan-self-request-allowed",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-AUTH-03",
+      "expectedFailure": "Self-request was accepted without the ownership guard",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-self-request-allowed.txt"
+    },
+    {
+      "id": "loan-non-lender-approval",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-AUTH-03",
+      "expectedFailure": "borrower approve was accepted",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-non-lender-approval.txt"
+    },
+    {
+      "id": "loan-double-allocation",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-TXN-02",
+      "expectedFailure": "Second approval allocated an unavailable listing",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-double-allocation.txt"
+    },
+    {
+      "id": "loan-past-start-accepted",
+      "target": "convex/lib/loanDates.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-DATE-03",
+      "expectedFailure": "Past start date was accepted",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-past-start-accepted.txt"
+    },
+    {
+      "id": "loan-approval-event-removed",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-TXN-01",
+      "expectedFailure": "Approval did not write exactly one audit event",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-approval-event-removed.txt"
+    },
+    {
+      "id": "loan-deleted-listing-restored",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-TXN-05",
+      "expectedFailure": "Deleted listing became available after return",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-deleted-listing-restored.txt"
+    },
+    {
+      "id": "loan-participant-fields-overexposed",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-REQ-02",
+      "expectedFailure": "Participant response fields drifted",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-participant-fields-overexposed.txt"
+    },
+    {
+      "id": "loan-unavailable-return-announced-public",
+      "target": "src/lib/loan-feedback.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-UI-01",
+      "expectedFailure": "Unavailable listing was falsely announced as public",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-unavailable-return-announced-public.txt"
+    },
+    {
+      "id": "loan-borrower-mark-returned-allowed",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-AUTH-05",
+      "expectedFailure": "borrower markReturned was accepted",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-borrower-mark-returned-allowed.txt"
+    },
+    {
+      "id": "loan-borrower-confirm-returned-allowed",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-AUTH-05",
+      "expectedFailure": "borrower confirmReturned was accepted",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-borrower-confirm-returned-allowed.txt"
+    },
+    {
+      "id": "loan-request-return-restores-availability",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-TXN-08",
+      "expectedFailure": "requestReturn changed listing availability",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-request-return-restores-availability.txt"
+    },
+    {
+      "id": "loan-duplicate-active-request-allowed",
+      "target": "convex/loans.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-REQ-04",
+      "expectedFailure": "Duplicate active request accepted after requested",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-duplicate-active-request-allowed.txt"
+    },
+    {
+      "id": "loan-conflicting-pending-not-auto-rejected",
+      "target": "convex/lib/loanDates.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-TXN-10",
+      "expectedFailure": "Conflicting pending request was not auto-rejected",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-conflicting-pending-not-auto-rejected.txt"
+    },
+    {
+      "id": "loan-handoff-treated-as-conflict",
+      "target": "convex/lib/loanDates.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-TXN-10",
+      "expectedFailure": "Handoff request was auto-rejected",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-handoff-treated-as-conflict.txt"
+    },
+    {
+      "id": "loan-conflict-preview-cross-listing",
+      "target": "convex/lib/loanDates.ts",
+      "testFile": "tests/contract/loans.test.ts",
+      "testName": "LOAN-DATE-12",
+      "expectedFailure": "Cross-listing request counted as conflict",
+      "outcome": "RED CONFIRMED",
+      "log": "test-results\\mutations\\2026-12-02T03-47-01.744Z-bbd8ab14\\loan-conflict-preview-cross-listing.txt"
+    }
+  ]
+}

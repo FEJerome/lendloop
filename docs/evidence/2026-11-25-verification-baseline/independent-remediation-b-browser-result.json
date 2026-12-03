@@ -1,0 +1,68 @@
+{
+  "check": "BASE-BROWSER-SMOKE",
+  "generatedAt": "2026-11-25T05:28:43.509Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "result": "PASS",
+  "assertions": [
+    "anonymous: sign-in CTA visible and listing manager hidden",
+    "anonymous: category filter and empty state work",
+    "anonymous desktop: no horizontal overflow",
+    "anonymous mobile: no horizontal overflow",
+    "signed-in: another user's listing is absent from My listings",
+    "signed-in: profile initialized, publish enabled, owner-scoped listing view verified",
+    "signed-in desktop: no horizontal overflow",
+    "signed-in mobile: no horizontal overflow"
+  ],
+  "screenshots": [
+    {
+      "file": "anonymous-desktop-1440.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 1659
+      }
+    },
+    {
+      "file": "anonymous-mobile-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 373,
+        "height": 2477
+      }
+    },
+    {
+      "file": "signed-in-desktop-1440.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 1423,
+        "height": 2311
+      }
+    },
+    {
+      "file": "signed-in-mobile-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "devicePixelRatio": 1.0000000298023224
+      },
+      "image": {
+        "width": 373,
+        "height": 3360
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "cleanupErrors": []
+}

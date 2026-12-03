@@ -1,0 +1,39 @@
+{
+  "check": "LOANS-UX-STATIC",
+  "generatedAt": "2026-11-27T04:10:00.000Z",
+  "result": "PASS",
+  "commands": [
+    {
+      "command": "npm test",
+      "result": "PASS",
+      "detail": "4 test files, 57/57 tests"
+    },
+    {
+      "command": "npm run test:mutations",
+      "result": "PASS",
+      "detail": "17/17 RED CONFIRMED with defect-specific failure signatures",
+      "evidence": "mutation-result.json"
+    },
+    {
+      "command": "npm run lint",
+      "result": "PASS",
+      "detail": "eslint . produced no warnings or errors"
+    },
+    {
+      "command": "npm run typecheck",
+      "result": "PASS",
+      "detail": "tsc --noEmit produced no diagnostics"
+    },
+    {
+      "command": "npm run build",
+      "result": "PASS",
+      "detail": "Next.js 15.5.29 production build succeeded with the development server stopped; routes / , /_not-found, /icon.svg"
+    },
+    {
+      "command": "npm audit",
+      "result": "PASS",
+      "detail": "0 vulnerabilities"
+    }
+  ],
+  "note": "Static checks were run against the final source after the UX remediation. The production build was run only after the LendLoop Next development process on port 3000 was stopped, and the server was restarted afterwards with its full proxy chain."
+}

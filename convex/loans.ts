@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requireCurrentUser } from "./lib/auth";
 import { validateLoanDates, findConflictingRequests } from "./lib/loanDates";
+import { loanNotificationMessage, scheduleLoanNotification } from "./notifications";
 
 async function loanEvent(
   ctx: MutationCtx,
@@ -11,7 +12,7 @@ async function loanEvent(
   toStatus: Doc<"loanEvents">["toStatus"],
   fromStatus?: Doc<"loanEvents">["fromStatus"],
 ) {
-  await ctx.db.insert("loanEvents", {
+  return await ctx.db.insert("loanEvents", {
     loanId,
     actorId,
     fromStatus,
@@ -28,6 +29,37 @@ async function getLoan(ctx: MutationCtx, loanId: Id<"loans">) {
 
 function isParticipant(loan: Doc<"loans">, userId: Id<"users">) {
   return loan.borrowerId === userId || loan.lenderId === userId;
+}
+
+/**
+ * Schedule the n8n notification for one loan lifecycle event. Delivery is
+ * asynchronous and failures surface from the action, never inside the
+ * mutation. The loanEvents row id doubles as the deterministic eventId.
+ */
+async function notifyLoanEvent(
+  ctx: MutationCtx,
+  args: {
+    eventId: Id<"loanEvents">;
+    loanId: Id<"loans">;
+    listingId: Id<"listings">;
+    type: Parameters<typeof loanNotificationMessage>[0];
+    recipientId: Id<"users">;
+    actorDisplayName: string;
+  },
+) {
+  const [listing, recipient] = await Promise.all([
+    ctx.db.get(args.listingId),
+    ctx.db.get(args.recipientId),
+  ]);
+  const listingName = listing?.name ?? "Deleted listing";
+  scheduleLoanNotification(ctx, {
+    eventId: args.eventId,
+    loanId: args.loanId,
+    type: args.type,
+    listingName,
+    recipientDisplayName: recipient?.displayName ?? "Neighbor",
+    message: loanNotificationMessage(args.type, listingName, args.actorDisplayName),
+  });
 }
 
 async function restoreAvailabilityIfFree(
@@ -147,7 +179,15 @@ export const request = mutation({
       status: "requested",
       createdAt: now,
     });
-    await loanEvent(ctx, loanId, user._id, "requested");
+    const eventId = await loanEvent(ctx, loanId, user._id, "requested");
+    await notifyLoanEvent(ctx, {
+      eventId,
+      loanId,
+      listingId: listing._id,
+      type: "requested",
+      recipientId: listing.ownerId,
+      actorDisplayName: user.displayName,
+    });
     return loanId;
   },
 });
@@ -177,10 +217,26 @@ export const approve = mutation({
 
     await ctx.db.patch(loan._id, { status: "approved", decidedAt: now });
     await ctx.db.patch(listing._id, { status: "unavailable" });
-    await loanEvent(ctx, loan._id, user._id, "approved", "requested");
+    const approvalEventId = await loanEvent(ctx, loan._id, user._id, "approved", "requested");
+    await notifyLoanEvent(ctx, {
+      eventId: approvalEventId,
+      loanId: loan._id,
+      listingId: loan.listingId,
+      type: "approved",
+      recipientId: loan.borrowerId,
+      actorDisplayName: user.displayName,
+    });
     for (const candidate of conflicting) {
       await ctx.db.patch(candidate._id, { status: "rejected", decidedAt: now });
-      await loanEvent(ctx, candidate._id, user._id, "rejected", "requested");
+      const rejectionEventId = await loanEvent(ctx, candidate._id, user._id, "rejected", "requested");
+      await notifyLoanEvent(ctx, {
+        eventId: rejectionEventId,
+        loanId: candidate._id,
+        listingId: candidate.listingId,
+        type: "rejected",
+        recipientId: candidate.borrowerId,
+        actorDisplayName: user.displayName,
+      });
     }
     return { loanId: loan._id, autoRejectedCount: conflicting.length };
   },
@@ -199,7 +255,15 @@ export const reject = mutation({
     }
 
     await ctx.db.patch(loan._id, { status: "rejected", decidedAt: Date.now() });
-    await loanEvent(ctx, loan._id, user._id, "rejected", "requested");
+    const eventId = await loanEvent(ctx, loan._id, user._id, "rejected", "requested");
+    await notifyLoanEvent(ctx, {
+      eventId,
+      loanId: loan._id,
+      listingId: loan.listingId,
+      type: "rejected",
+      recipientId: loan.borrowerId,
+      actorDisplayName: user.displayName,
+    });
     return loan._id;
   },
 });
@@ -230,7 +294,15 @@ export const cancel = mutation({
     const availabilityRestored = loan.status === "approved" || loan.status === "returnRequested"
       ? await restoreAvailabilityIfFree(ctx, loan.listingId)
       : null;
-    await loanEvent(ctx, loan._id, user._id, "cancelled", loan.status);
+    const eventId = await loanEvent(ctx, loan._id, user._id, "cancelled", loan.status);
+    await notifyLoanEvent(ctx, {
+      eventId,
+      loanId: loan._id,
+      listingId: loan.listingId,
+      type: "cancelled",
+      recipientId: loan.borrowerId === user._id ? loan.lenderId : loan.borrowerId,
+      actorDisplayName: user.displayName,
+    });
     return { loanId: loan._id, availabilityRestored };
   },
 });
@@ -248,7 +320,15 @@ export const requestReturn = mutation({
     }
 
     await ctx.db.patch(loan._id, { status: "returnRequested" });
-    await loanEvent(ctx, loan._id, user._id, "returnRequested", "approved");
+    const eventId = await loanEvent(ctx, loan._id, user._id, "returnRequested", "approved");
+    await notifyLoanEvent(ctx, {
+      eventId,
+      loanId: loan._id,
+      listingId: loan.listingId,
+      type: "returnRequested",
+      recipientId: loan.lenderId,
+      actorDisplayName: user.displayName,
+    });
     return loan._id;
   },
 });
@@ -267,7 +347,15 @@ export const markReturned = mutation({
 
     await ctx.db.patch(loan._id, { status: "returned", returnedAt: Date.now() });
     const availabilityRestored = await restoreAvailabilityIfFree(ctx, loan.listingId);
-    await loanEvent(ctx, loan._id, user._id, "returned", "approved");
+    const eventId = await loanEvent(ctx, loan._id, user._id, "returned", "approved");
+    await notifyLoanEvent(ctx, {
+      eventId,
+      loanId: loan._id,
+      listingId: loan.listingId,
+      type: "returned",
+      recipientId: loan.borrowerId,
+      actorDisplayName: user.displayName,
+    });
     return { loanId: loan._id, availabilityRestored };
   },
 });
@@ -286,7 +374,15 @@ export const confirmReturned = mutation({
 
     await ctx.db.patch(loan._id, { status: "returned", returnedAt: Date.now() });
     const availabilityRestored = await restoreAvailabilityIfFree(ctx, loan.listingId);
-    await loanEvent(ctx, loan._id, user._id, "returned", "returnRequested");
+    const eventId = await loanEvent(ctx, loan._id, user._id, "returned", "returnRequested");
+    await notifyLoanEvent(ctx, {
+      eventId,
+      loanId: loan._id,
+      listingId: loan.listingId,
+      type: "returned",
+      recipientId: loan.borrowerId,
+      actorDisplayName: user.displayName,
+    });
     return { loanId: loan._id, availabilityRestored };
   },
 });

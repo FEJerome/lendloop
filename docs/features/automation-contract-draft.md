@@ -21,7 +21,7 @@ Out of scope: real email/push providers, per-item policies, custom cron UI, prod
 
 ### Shared secret and signing
 
-- One HMAC secret `LENDLOOP_AUTOMATION_HMAC_SECRET` in `.env.local` (Convex action env) and in n8n credentials/env.
+- One HMAC secret `LENDLOOP_AUTOMATION_HMAC_SECRET` in `.env.local` (n8n/Next side) **and** in the Convex deployment via `npx convex env set` (`.env.local` never reaches Convex functions); same for `N8N_WEBHOOK_BASE_URL`.
 - Signature scheme: `X-LendLoop-Timestamp` (Unix seconds) + `X-LendLoop-Signature` = hex HMAC-SHA256 of `${timestamp}.${rawBody}`.
 - Verification on both directions; reject on timestamp skew > 5 minutes (replay resistance) and on any signature mismatch. Rejections are logged and visible.
 
@@ -64,3 +64,9 @@ Out of scope: real email/push providers, per-item policies, custom cron UI, prod
 - Receipt keys are deterministic (`notify:{eventId}`, `overdue:{loanId}:{date}`), so idempotency lives in the database, not in n8n memory.
 - Overdue is computed at read time; no scheduled status mutation.
 - `once` semantics: one reminder per overdue period (per loan), tracked via receipts, matching `docs/architecture.md` §5.
+
+### Review addenda (2026-12-03, DeepSeek Flash independent review)
+
+- The n8n policy filter keys on `lastReminderAt` (cheap common case), not on receipt existence; receipts remain the authoritative dedupe guard. On abnormal paths (e.g. a receipt written while the log write failed) the mock log may repeat a line while the business state stays idempotent — accepted, logged here rather than treated as a defect.
+- Live-only assumptions to verify on the first real run: the readWriteFile node preserves `$json.receiptBody`/timestamp for the downstream receipt HTTP call, and the `automation-log` bind mount is writable by the n8n container.
+- Unknown-loan receipt posts return 400 (not 500) so n8n retries are reserved for transient failures; the notification action's fetch has a 15s timeout.

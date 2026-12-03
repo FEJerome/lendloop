@@ -67,6 +67,27 @@ npm run verify:loans
 
 The live anonymous check requires development values in `.env.local`. Browser verification requires the running app and signed-in Chrome CDP endpoints; anonymous checks use an isolated incognito context and never clear the existing session. Public-safe evidence is indexed in [the identity/listing baseline evidence pack](docs/evidence/2026-11-25-verification-baseline/index.md) and [the loans evidence pack](docs/evidence/2026-11-25-loans/index.md).
 
+## n8n automation
+
+Two self-hosted n8n workflows implement request notifications and daily overdue reminders, per [the automation contract](docs/features/automation-contract-draft.md): bidirectional HMAC-SHA256 signatures with replay protection, deterministic idempotent receipt keys (`notify:{eventId}`, `overdue:{loanId}:{utcDate}`), `daily`/`once` policy filtering, bounded retries, and a visible error workflow. Notifications are mock log files by design.
+
+```bash
+# env required: LENDLOOP_AUTOMATION_HMAC_SECRET and NEXT_PUBLIC_CONVEX_SITE_URL
+# (export them or run with --env-file; see .env.example)
+docker compose --env-file .env.local up -d
+```
+
+Open `http://127.0.0.1:5678`, import the three JSON files from `automation/workflows/` (request notifications, overdue reminders, error handler), link each main workflow's **Settings → Error workflow** to the imported error handler (n8n reassigns ids on import), and activate them. Mock logs land in the gitignored `automation-log/` directory. The exported JSON contains no secrets — only environment-variable references.
+
+The Convex **backend** needs its own copy of the automation env (values in `.env.local` only reach Next.js, never Convex functions):
+
+```bash
+npx convex env set LENDLOOP_AUTOMATION_HMAC_SECRET <shared-secret>
+npx convex env set N8N_WEBHOOK_BASE_URL <tunnel-or-local-base-url>
+```
+
+Cloud Convex reaches local n8n through a tunnel; keep HMAC verification on — the tunnel URL itself is not a trust boundary. Without these two backend values the notification action throws loudly and the signed endpoints return 500 by design (never a silent bypass).
+
 ## Delivery boundaries
 
 The assignment itself does not specify a submission countdown. The internal 24-hour implementation budget is self-imposed and must not be presented as a requirement from the assignment or as a claim that all planning and delivery took only 24 hours.

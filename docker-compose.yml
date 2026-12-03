@@ -1,0 +1,23 @@
+# Self-hosted n8n for LendLoop automation (request notifications + overdue reminders).
+# Secrets come only from the environment (.env.local or shell); never hardcode them.
+# Required env: LENDLOOP_AUTOMATION_HMAC_SECRET, NEXT_PUBLIC_CONVEX_SITE_URL.
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:1.74.3
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - TZ=UTC
+      - GENERIC_TIMEZONE=UTC
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      # The HMAC verify/sign Code nodes use the Node builtin crypto module only.
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      - LENDLOOP_AUTOMATION_HMAC_SECRET=${LENDLOOP_AUTOMATION_HMAC_SECRET}
+      - CONVEX_SITE_URL=${NEXT_PUBLIC_CONVEX_SITE_URL}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./automation-log:/automation-log
+
+volumes:
+  n8n_data:

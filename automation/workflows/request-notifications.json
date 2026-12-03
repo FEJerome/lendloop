@@ -1,0 +1,144 @@
+{
+  "name": "LendLoop — Request Notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-notify",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-notify",
+      "name": "Notify webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "lendloop-notify"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verify the Convex HMAC signature over the canonical notification body.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst headers = $json.headers || {};\nconst ts = String(headers['x-lendloop-timestamp'] || '');\nconst sig = String(headers['x-lendloop-signature'] || '').toLowerCase();\nconst body = $json.body || {};\n// Canonical form: fixed key order, mirrors convex/notifications.ts.\nconst rawBody = JSON.stringify({\n  eventId: body.eventId,\n  loanId: body.loanId,\n  type: body.type,\n  listingName: body.listingName,\n  recipientDisplayName: body.recipientDisplayName,\n  message: body.message,\n});\nconst now = Math.floor(Date.now() / 1000);\nlet reason = '';\nif (!/^\\d+$/.test(ts)) {\n  reason = 'missing-timestamp';\n} else if (Math.abs(now - Number(ts)) > 300) {\n  reason = 'stale-timestamp';\n} else {\n  const expected = crypto.createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest('hex');\n  const a = Buffer.from(expected);\n  const b = Buffer.from(sig);\n  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) reason = 'invalid-signature';\n}\nreturn [{ json: { ok: reason === '', reason, eventId: body.eventId, loanId: body.loanId, type: body.type, listingName: body.listingName, message: body.message } }];"
+      },
+      "id": "verify-signature",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "authentic",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "authentic-if",
+      "name": "Authentic?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: $json.reason }) }}",
+        "responseCode": 401,
+        "options": {}
+      },
+      "id": "respond-401",
+      "name": "Reject 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [660, 200]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "fileName": "/automation-log/notifications.log",
+        "dataPropertyName": "logLine",
+        "options": {}
+      },
+      "id": "mock-log",
+      "name": "Mock notification log",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [880, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One mock log line plus the signed receipt for Convex.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ eventId: $json.eventId, loanId: $json.loanId, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nreturn [{ json: {\n  logLine: `${new Date().toISOString()} notify event=${$json.eventId} type=${$json.type} listing=${JSON.stringify($json.listingName)} message=${JSON.stringify($json.message)}\\n`,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n} }];"
+      },
+      "id": "sign-receipt",
+      "name": "Sign receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/automation/notification-receipt",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "content-type", "value": "application/json" },
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.receiptBody }}",
+        "options": {}
+      },
+      "id": "post-receipt",
+      "name": "Post notification receipt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1100, 0],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": {}
+      },
+      "id": "respond-200",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1320, 0]
+    }
+  ],
+  "connections": {
+    "Notify webhook": { "main": [[{ "node": "Verify signature", "type": "main", "index": 0 }]] },
+    "Verify signature": { "main": [[{ "node": "Authentic?", "type": "main", "index": 0 }]] },
+    "Authentic?": {
+      "main": [
+        [{ "node": "Sign receipt", "type": "main", "index": 0 }],
+        [{ "node": "Reject 401", "type": "main", "index": 0 }]
+      ]
+    },
+    "Sign receipt": { "main": [[{ "node": "Mock notification log", "type": "main", "index": 0 }]] },
+    "Mock notification log": { "main": [[{ "node": "Post notification receipt", "type": "main", "index": 0 }]] },
+    "Post notification receipt": { "main": [[{ "node": "Respond 200", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloop-automation-error-handler"
+  },
+  "active": false
+}

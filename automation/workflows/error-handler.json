@@ -1,0 +1,42 @@
+{
+  "name": "LendLoop — Automation Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "error-trigger",
+      "name": "Error trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Make every automation failure visible on disk; never swallow silently.\nconst workflowName = ($json.workflow && $json.workflow.name) || 'unknown-workflow';\nconst executionId = ($json.execution && $json.execution.id) || 'unknown-execution';\nconst lastNode = ($json.execution && $json.execution.lastNodeExecuted) || 'unknown-node';\nconst message = ($json.execution && $json.execution.error && $json.execution.error.message) || JSON.stringify($json).slice(0, 500);\nreturn [{ json: { logLine: `${new Date().toISOString()} ERROR workflow=${workflowName} execution=${executionId} node=${lastNode} message=${JSON.stringify(message)}\\n` } }];"
+      },
+      "id": "format-error",
+      "name": "Format error line",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "fileName": "/automation-log/errors.log",
+        "dataPropertyName": "logLine",
+        "options": {}
+      },
+      "id": "write-error-log",
+      "name": "Write error log",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [440, 0]
+    }
+  ],
+  "connections": {
+    "Error trigger": { "main": [[{ "node": "Format error line", "type": "main", "index": 0 }]] },
+    "Format error line": { "main": [[{ "node": "Write error log", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}

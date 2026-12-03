@@ -29,3 +29,6 @@ Thumbs.db
 # Local editor / tool state
 .vscode/
 .idea/
+
+# n8n mock automation logs (never contain secrets, but are local run artifacts)
+automation-log/

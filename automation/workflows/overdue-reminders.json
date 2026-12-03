@@ -1,0 +1,123 @@
+{
+  "name": "LendLoop — Overdue Reminders (daily)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            { "field": "days", "daysInterval": 1, "triggerAtHour": 6, "triggerAtMinute": 0 }
+          ]
+        }
+      },
+      "id": "schedule-daily",
+      "name": "Daily 06:00 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign the empty-body GET exactly as convex/lib/automationHmac.ts expects.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.`).digest('hex');\nreturn [{ json: { timestamp: String(now), signature } }];"
+      },
+      "id": "sign-digest",
+      "name": "Sign digest request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.CONVEX_SITE_URL }}/automation/overdue",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "get-overdue",
+      "name": "Get overdue digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Policy filter: mirrors convex/lib/automationPolicy.ts (keep in sync).\nconst digest = $json;\nconst mode = digest.mode || 'daily';\nconst now = Date.now();\nconst utcToday = new Date(now).toISOString().slice(0, 10);\nconst sameUtcDay = (a, b) => new Date(a).toISOString().slice(0, 10) === new Date(b).toISOString().slice(0, 10);\nconst shouldSend = (lastReminderAt) => {\n  if (lastReminderAt === undefined || lastReminderAt === null) return true;\n  if (mode === 'once') return false;\n  return !sameUtcDay(lastReminderAt, now);\n};\nconst items = (digest.overdue || []).filter((loan) => shouldSend(loan.lastReminderAt));\nreturn items.map((loan) => ({ json: {\n  loanId: loan.loanId,\n  utcDate: utcToday,\n  listingName: loan.listingName,\n  borrowerDisplayName: loan.borrowerDisplayName,\n  endDate: loan.endDate,\n  mode,\n} }));"
+      },
+      "id": "policy-filter",
+      "name": "Policy filter (daily/once)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mock reminder log line plus the signed receipt, one per loan.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ loanId: $json.loanId, utcDate: $json.utcDate, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nreturn [{ json: {\n  ...($json),\n  logLine: `${new Date().toISOString()} reminder loan=${$json.loanId} listing=${JSON.stringify($json.listingName)} borrower=${JSON.stringify($json.borrowerDisplayName)} endDate=${$json.endDate} mode=${$json.mode}\\n`,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n} }];"
+      },
+      "id": "sign-reminder-receipt",
+      "name": "Sign reminder receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 0]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "fileName": "/automation-log/reminders.log",
+        "dataPropertyName": "logLine",
+        "options": {}
+      },
+      "id": "mock-reminder-log",
+      "name": "Mock reminder log",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [1100, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/automation/reminder-receipt",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "content-type", "value": "application/json" },
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.receiptBody }}",
+        "options": {}
+      },
+      "id": "post-reminder-receipt",
+      "name": "Post reminder receipt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 0],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Daily 06:00 UTC": { "main": [[{ "node": "Sign digest request", "type": "main", "index": 0 }]] },
+    "Sign digest request": { "main": [[{ "node": "Get overdue digest", "type": "main", "index": 0 }]] },
+    "Get overdue digest": { "main": [[{ "node": "Policy filter (daily/once)", "type": "main", "index": 0 }]] },
+    "Policy filter (daily/once)": { "main": [[{ "node": "Sign reminder receipt", "type": "main", "index": 0 }]] },
+    "Sign reminder receipt": { "main": [[{ "node": "Mock reminder log", "type": "main", "index": 0 }]] },
+    "Mock reminder log": { "main": [[{ "node": "Post reminder receipt", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloop-automation-error-handler"
+  },
+  "active": false
+}

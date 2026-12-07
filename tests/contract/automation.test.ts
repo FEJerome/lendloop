@@ -301,7 +301,30 @@ describe("AUTO-NOTIFY: notification receipts and wire format", () => {
     expect(receipts[0].key).toBe("notify:event-1");
   });
 
-  it("AUTO-NOTIFY-02 canonical body has a fixed key order and messages cover all types", () => {
+  it("AUTO-NOTIFY-02 signed receipt lookup reports replay state without writes", async () => {
+    const t = createTest();
+    const loanId = await seedLoan(t);
+    const path = "/automation/notification-receipt?eventId=event-1";
+
+    const missingSignature = await t.fetch(path, { method: "GET" });
+    expect(missingSignature.status).toBe(401);
+
+    const before = await t.fetch(path, { method: "GET", headers: await signedHeaders("") });
+    expect(before.status).toBe(200);
+    expect(await before.json()).toEqual({ exists: false });
+
+    await t.mutation(internal.automation.recordNotificationReceipt, {
+      eventId: "event-1", loanId, result: "logged",
+    });
+    const after = await t.fetch(path, { method: "GET", headers: await signedHeaders("") });
+    expect(after.status).toBe(200);
+    expect(await after.json()).toEqual({ exists: true });
+
+    const receipts = await t.run(async (ctx) => await ctx.db.query("automationReceipts").collect());
+    expect(receipts).toHaveLength(1);
+  });
+
+  it("AUTO-NOTIFY-03 canonical body has a fixed key order and messages cover all types", () => {
     const body = canonicalNotificationBody({
       eventId: "e1", loanId: "l1", type: "requested",
       listingName: "Drill", recipientDisplayName: "Alice", message: "msg",

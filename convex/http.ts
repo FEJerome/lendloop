@@ -103,6 +103,20 @@ export const postReminderReceipt = httpAction(async (ctx, request) => {
   }));
 });
 
+/** Signed lookup used by n8n to suppress duplicate mock-log writes on replay. */
+export const getNotificationReceipt = httpAction(async (ctx, request) => {
+  const rawBody = await request.text();
+  const rejection = await rejectUnlessAuthentic(request, rawBody);
+  if (rejection) return rejection;
+  const eventId = new URL(request.url).searchParams.get("eventId");
+  if (!eventId) {
+    console.warn("automation notification receipt lookup rejected: missing eventId");
+    return jsonResponse(400, { error: "missing-event-id" });
+  }
+  const result = await ctx.runQuery(internal.automation.notificationReceiptExists, { eventId });
+  return jsonResponse(200, result);
+});
+
 /**
  * Signed write-back of one request-notification receipt. Key
  * `notify:{eventId}`; idempotent so webhook replays stay no-ops.
@@ -130,6 +144,7 @@ const http = httpRouter();
 
 http.route({ path: "/automation/overdue", method: "GET", handler: getOverdue });
 http.route({ path: "/automation/reminder-receipt", method: "POST", handler: postReminderReceipt });
+http.route({ path: "/automation/notification-receipt", method: "GET", handler: getNotificationReceipt });
 http.route({ path: "/automation/notification-receipt", method: "POST", handler: postNotificationReceipt });
 
 export default http;

@@ -1,5 +1,6 @@
 {
   "name": "LendLoop — Automation Error Handler",
+  "id": "lendloop-automation-error-handler",
   "nodes": [
     {
       "parameters": {},
@@ -11,7 +12,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Make every automation failure visible on disk; never swallow silently.\nconst workflowName = ($json.workflow && $json.workflow.name) || 'unknown-workflow';\nconst executionId = ($json.execution && $json.execution.id) || 'unknown-execution';\nconst lastNode = ($json.execution && $json.execution.lastNodeExecuted) || 'unknown-node';\nconst message = ($json.execution && $json.execution.error && $json.execution.error.message) || JSON.stringify($json).slice(0, 500);\nreturn [{ json: { logLine: `${new Date().toISOString()} ERROR workflow=${workflowName} execution=${executionId} node=${lastNode} message=${JSON.stringify(message)}\\n` } }];"
+        "jsCode": "// Make every automation failure visible on disk; never swallow silently.\nconst workflowName = ($json.workflow && $json.workflow.name) || 'unknown-workflow';\nconst executionId = ($json.execution && $json.execution.id) || 'unknown-execution';\nconst lastNode = ($json.execution && $json.execution.lastNodeExecuted) || 'unknown-node';\nconst message = ($json.execution && $json.execution.error && $json.execution.error.message) || JSON.stringify($json).slice(0, 500);\nconst logLine = `${new Date().toISOString()} ERROR workflow=${workflowName} execution=${executionId} node=${lastNode} message=${JSON.stringify(message)}\\n`;\nreturn [{ json: { logLine }, binary: {\n  logLine: { data: Buffer.from(logLine, 'utf8').toString('base64'), mimeType: 'text/plain', fileName: 'errors.log' },\n} }];"
       },
       "id": "format-error",
       "name": "Format error line",
@@ -21,10 +22,10 @@
     },
     {
       "parameters": {
-        "operation": "append",
+        "operation": "write",
         "fileName": "/automation-log/errors.log",
         "dataPropertyName": "logLine",
-        "options": {}
+        "options": { "append": true }
       },
       "id": "write-error-log",
       "name": "Write error log",

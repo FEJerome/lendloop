@@ -70,3 +70,8 @@ Out of scope: real email/push providers, per-item policies, custom cron UI, prod
 - The n8n policy filter keys on `lastReminderAt` (cheap common case), not on receipt existence; receipts remain the authoritative dedupe guard. On abnormal paths (e.g. a receipt written while the log write failed) the mock log may repeat a line while the business state stays idempotent — accepted, logged here rather than treated as a defect.
 - Live-only assumptions to verify on the first real run: the readWriteFile node preserves `$json.receiptBody`/timestamp for the downstream receipt HTTP call, and the `automation-log` bind mount is writable by the n8n container.
 - Unknown-loan receipt posts return 400 (not 500) so n8n retries are reserved for transient failures; the notification action's fetch has a 15s timeout.
+
+### Live compatibility and replay addenda (2026-12-07)
+
+- n8n 1.74.3 has no `readWriteFile` `append` operation: it silently produced an empty item stream, skipping the receipt and webhook-response nodes. Mock logging uses `operation: "write"` with `options.append: true`; the upstream Code node supplies the log line as base64 binary while preserving the JSON receipt fields. `respondToWebhook` reads the non-default HTTP status from `options.responseCode` (the 401 rejection is not a top-level `responseCode`).
+- Notification replay dedupe is a signed `GET /automation/notification-receipt?eventId=...` existence precheck plus the existing idempotent receipt POST. First delivery retains log-then-receipt ordering; an existing `notify:{eventId}` key skips the duplicate mock-log append but still posts the receipt, which returns `inserted:false`. The precheck requires the same empty-body HMAC verification as other signed GETs and performs no writes.

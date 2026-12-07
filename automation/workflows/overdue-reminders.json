@@ -1,5 +1,6 @@
 {
   "name": "LendLoop — Overdue Reminders (daily)",
+  "id": "6m3VWXOG6iEtmrd1",
   "nodes": [
     {
       "parameters": {
@@ -58,7 +59,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Mock reminder log line plus the signed receipt, one per loan.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ loanId: $json.loanId, utcDate: $json.utcDate, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nreturn [{ json: {\n  ...($json),\n  logLine: `${new Date().toISOString()} reminder loan=${$json.loanId} listing=${JSON.stringify($json.listingName)} borrower=${JSON.stringify($json.borrowerDisplayName)} endDate=${$json.endDate} mode=${$json.mode}\\n`,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n} }];"
+        "jsCode": "// Mock reminder log line plus the signed receipt, one per loan.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ loanId: $json.loanId, utcDate: $json.utcDate, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nconst logLine = `${new Date().toISOString()} reminder loan=${$json.loanId} listing=${JSON.stringify($json.listingName)} borrower=${JSON.stringify($json.borrowerDisplayName)} endDate=${$json.endDate} mode=${$json.mode}\\n`;\nreturn [{ json: {\n  ...($json),\n  logLine,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n}, binary: {\n  logLine: { data: Buffer.from(logLine, 'utf8').toString('base64'), mimeType: 'text/plain', fileName: 'reminders.log' },\n} }];"
       },
       "id": "sign-reminder-receipt",
       "name": "Sign reminder receipt",
@@ -68,10 +69,10 @@
     },
     {
       "parameters": {
-        "operation": "append",
+        "operation": "write",
         "fileName": "/automation-log/reminders.log",
         "dataPropertyName": "logLine",
-        "options": {}
+        "options": { "append": true }
       },
       "id": "mock-reminder-log",
       "name": "Mock reminder log",

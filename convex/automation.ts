@@ -106,6 +106,22 @@ export const recordReminderReceipt = internalMutation({
 });
 
 /**
+ * Signed-read support for n8n replay handling. The webhook skips a duplicate
+ * mock-log append when this key already exists, but still posts the receipt so
+ * the normal idempotent write-back returns inserted:false.
+ */
+export const notificationReceiptExists = internalQuery({
+  args: { eventId: v.string() },
+  handler: async (ctx, args) => {
+    const receipt = await ctx.db
+      .query("automationReceipts")
+      .withIndex("by_key", (q) => q.eq("key", `notify:${args.eventId}`))
+      .unique();
+    return { exists: receipt !== null };
+  },
+});
+
+/**
  * Idempotent write-back for one request-notification delivery. The receipt
  * key `notify:{eventId}` makes webhook replays and n8n retries no-ops.
  */

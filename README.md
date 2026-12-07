@@ -21,7 +21,6 @@ LendLoop is a neighborhood tool-lending application built as a full-stack take-h
 - [Production notes and known gaps](docs/production-notes.md)
 - [Contributing and verification commands](CONTRIBUTING.md)
 - [AI usage and human review](AI-USAGE.md)
-- [Chinese project field notes](docs/process/collaboration-history.zh.md) — internal working record; requires privacy and secret review before publication
 
 ## Setup
 

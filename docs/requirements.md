@@ -1,6 +1,6 @@
 # LendLoop Requirements and Scope
 
-> Current execution requirements. The pre-project contract in the owner-planning-workspace workspace is a startup snapshot and is no longer the live source.
+> Current execution requirements. The pre-project contract in the owner's private planning workspace is a startup snapshot and is no longer the live source.
 > JD source: https://remotive.com/remote-jobs/software-development/full-stack-developer-2091165
 > JD time-limit recheck: 2026-11-23. No completion deadline, submission countdown, or recommended duration was stated. Recheck before formal submission.
 

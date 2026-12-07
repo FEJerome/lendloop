@@ -274,11 +274,11 @@ Network access to the Convex control plane was restored (owner switched to a wor
 - **Real cloud admin acceptance — PASS** (`test-results/admin-cloud-2026-12-07/`): `ADMIN_CLERK_USER_IDS` set to user A; after a home-page reload the allowlist promoted A; `/admin` renders all four sections; the designated `Valid Name` listing was soft-deleted (row shows the idempotent Disabled/Deleted state, no second button), the anonymous public shelf no longer shows it while `Walkthrough A Hammer` remains. Evidence: 3 screenshots + result.json.
 - **F1 real backend rejection — PASS** (`test-results/f1-backend-2026-12-07/`): using B's real Clerk session token against the deployed mutation (bypassing all frontend validation), `loans.request` rejected start > today+365d with "Start date cannot be more than one year from today." and span > 90d with "Loan period cannot exceed 90 days."; the 365-day same-day boundary was accepted by the real backend (the created loan was cleaned up by the subsequent suite reset).
 - **Full A/B regression on the deployed code — 28/28 PASS** (`test-results/loans/2026-12-07T03-01-48.516Z/result.json`, zero console/cleanup errors, `fixtureReset=true`).
-- n8n live enablement: docker-compose service up, cloudflared quick tunnel established, both backend automation env values set via `npx convex env set`, three workflows imported via CLI and activated. Live workflow verification is in progress in the on-site session (on-site-session); a webhook response-hang issue is being diagnosed and will be recorded with its resolution.
+- n8n live enablement: docker-compose service up, cloudflared quick tunnel established, both backend automation env values set via `npx convex env set`, three workflows imported via CLI and activated. Live workflow verification is in progress in a dedicated on-site project session; a webhook response-hang issue is being diagnosed and will be recorded with its resolution.
 
 ## 16. n8n full live loop — 2026-12-07
 
-Executed on-site by on-site-session with orchestrator supervision; full report and evidence in `test-results/n8n-live-2026-12-07/`.
+Executed in a dedicated on-site project session with orchestrator supervision; full report and evidence in `test-results/n8n-live-2026-12-07/`.
 
 Root causes fixed: n8n 1.74.3 has no `append` operation on readWriteFile (silent empty item stream → downstream receipt/Respond never ran, webhook hung); non-default `responseCode` must live in `options`; replay dedup now uses a signed `GET /automation/notification-receipt?eventId=` existence precheck (first: log + receipt; replay: skip log, receipt `inserted:false`), preserving the log-then-receipt order.
 

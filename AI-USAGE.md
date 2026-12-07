@@ -1,63 +1,54 @@
 # AI Usage and Human Review
 
-> Working document. Final claims will be reconciled with the project field notes and verification evidence before publication.
+> Final public version (2026-12-07). Claims are reconciled with the verification record (`docs/verification.md`) and the preserved evidence under `test-results/` and `docs/evidence/`.
 
 ## Current stage
 
-Planning, requirement analysis, repository documentation, and implementation are orchestrated by the main session (Kimi K3.1 Pro). Background implementation/review sessions were fresh K3 High until the owner's 2026-12-03 dispatch rule changed all new independent background sessions (including independent review) to DeepSeek Flash with explicit per-task cost/concurrency/failure boundaries; running sessions never switch models. The loans vertical slice, application shell, real-time actionable badge, and the exploration-driven fixes passed two independent K3 High focused re-reviews plus the user's role/visual approval (2026-12-03). The verified baseline (`547186f`), the F1/F4 increments (`e3e2207`), and the admin slice (`75cc509`) are committed and pushed to the owner's **private** GitHub repository, each with an independent focused re-review (PASS, no blocking findings). The n8n automation slice was implemented in two legs after a 429 quota cutoff, then completed end-to-end on 2026-12-07 after the Convex control plane became reachable: all functions pushed, real cloud admin acceptance (including the `Valid Name` soft-delete), real-backend F1 rejection proofs, 28/28 A/B regression, and the **full n8n live loop** (notification round trip, replay dedup, signature negatives, overdue daily/once, retries + error workflow) verified on-site in a dedicated project session and independently re-reviewed by a DeepSeek Flash session (PASS), with two n8n 1.74.3 compatibility root causes fixed and a signed receipt-existence precheck added for replay dedup. All eight Definition-of-Done items now have evidence; publication, deployment, and formal job application remain separate owner approvals.
+LendLoop was built by a human owner orchestrating AI sessions, with every increment passing deterministic verification and independent re-review before delivery. **All eight Definition-of-Done items have evidence**: 83 contract tests, 27 mutation-red probes, 28/28 real two-user A/B assertions, real cloud admin acceptance, real-backend date-ceiling rejections, and a fully verified live n8n automation loop. The repository is public, and a bilingual interactive demo (browser-only preset data) is embedded in the owner's bilingual blog.
 
-## Human responsibilities demonstrated so far
+Milestones:
 
-- Defined the purpose and delivery boundaries of the project.
-- Chose scope and approved the implementation constraints.
-- Approved the loan state machine and listing-allocation behavior.
-- Rejected an environment-variable-only reminder configuration because the product includes an admin experience.
-- Limited reminder configuration to one global policy rather than item-specific rules.
-- Required real timestamps and a truthful process record rather than a retrospective success narrative.
-- Paused new feature development until the existing behavior had a reproducible verification baseline.
-- Required verification assets and sanitized evidence to live in the project repository for future public review.
-- Requested a role-based user walkthrough and explicitly authorized one named synthetic publication fixture.
-- Chose nullable semantics for the anonymous current-profile query.
-- Retains separate approval for account registration, payment, publication, and formal job application.
-- Ruled the F1 date ceilings and the F4 actionable-badge semantics (2026-12-03), performed the final role/visual approval of the baseline, and authorized commit+push to a private repository.
-- Chose to retain the accidentally published `Valid Name` listing as the designated real soft-delete acceptance object for the future admin feature.
-- Authorized autonomous implementation with a single final review (2026-12-03): the orchestrator proceeds without step-by-step judgments, logs every autonomous decision, and leaves publication/deployment/application as separate approvals.
+| Date | Milestone | Human gate |
+|---|---|---|
+| 2026-11-19 → 11-25 | Requirements, data model, state machine, public shelf, identity/listings, loans vertical slice | Owner approved schema, state machine, and scope |
+| 2026-11-28 → 12-02 | Cross-fixture verification hardening, zero-context exploration, F2/F5 fixes | Two independent re-reviews + owner role/visual approval |
+| 2026-12-03 | F1 date ceilings, F4 badge semantics, admin contract, CONTRIBUTING | Owner ruled semantics and authorized private push |
+| 2026-12-03 → 12-04 | Admin slice and n8n deterministic slices, clean-clone fix | Independent re-reviews (PASS) |
+| 2026-12-07 | Control-plane unblocked: full push, admin cloud acceptance, real-backend F1 proofs, full n8n live loop | On-site execution + independent DeepSeek Flash re-review |
+| 2026-12-07 | Bilingual blog demo, dual-site deployment, pre-publication sanitization, repository made public | Owner authorized deployment and publication separately |
 
-## Collaboration model evolution (2026-12)
+## Human responsibilities demonstrated
 
-- **Tiered review ("inspect the seal, not every brick")**: the owner approves only irreversible decisions (schema, state machine, authorization, external contracts, publication); each finished slice ships a "review pack" (file map, decision log with explicitly flagged autonomous choices, 1–3 five-minute spot checks); mechanical fixes need only outcome reports.
-- **Two-stage verification**: implementation self-check, then a fresh independent reviewer reruns every command; verdicts (including BLOCKED) are preserved, never rewritten.
-- **Zero-context exploration**: a fresh agent with no source-code knowledge explores as a real user; the orchestrator re-verifies each finding, discards false positives, and converts real defects into regressions. The explorer's accidental listing publication was self-reported and retained for the record.
-- **Autonomous windows**: when the owner is away, in-contract fixes proceed while semantic/publication decisions are parked in a written pending-decision list for later clearance.
-- Model routing: main session = Kimi K3.1 Pro. Background sessions were fresh K3 High until the 2026-12-03 owner dispatch rule: every new independent background session (research, implementation, testing, independent review) now uses DeepSeek Flash on a metered channel with per-task cost caps, concurrency 1, and explicit failure handling (stop and preserve the scene; never auto-switch back to Kimi or add budget). Running sessions never switch models. The n8n implementation leg was cut off by a Kimi 429 five-hour quota and completed by the orchestrator; its independent review was the first DeepSeek Flash session under the new rule.
+- Defined the purpose, scope, and delivery boundaries; approved the data model, loan state machine, and listing-allocation behavior.
+- Rejected an environment-variable-only reminder configuration because the product includes an admin experience; limited reminders to one global policy.
+- Required real timestamps and a truthful process record, including preserved FAIL runs — never a retrospective success narrative.
+- Paused feature work until a reproducible verification baseline existed; required sanitized verification evidence to live in the repository.
+- Ruled the F1 date ceilings and F4 badge semantics; performed role/visual approvals; chose to retain the accidentally published `Valid Name` listing as the designated real soft-delete acceptance object.
+- Authorized autonomous implementation windows with written pending-decision lists, then cleared those decisions on return.
+- **Chose the demo's language strategy**: the interactive demo is bilingual (zh/en) while the production app and repository stay English-only; deliberately did not expand to more languages, and kept the demo in the main branch rather than a long-lived fork.
+- **Authorized deployment and publication as separate, explicit decisions**, after a full pre-publication secret/privacy/history review (internal field notes removed from git history; internal session names neutralized).
+- Chose the good-faith AI-assistance disclosure wording for the job application instead of any literal self-misrepresentation.
 
-## AI responsibilities demonstrated so far
+## Collaboration model evolution
 
-- Read and translated the assignment source.
-- Identified the distinction between item `condition` and availability status.
-- Drafted the initial data model, state machine, authorization matrix, and automation contract.
-- Proposed alternatives and documented trade-offs.
-- Revised the reminder design after human review.
-- Migrated the current requirements and process record into the project repository.
-- Implemented the first public UI and the live identity/listing milestone.
-- Diagnosed and corrected middleware recursion, incomplete copied credentials, and dependency compatibility issues.
-- Kept a factual Chinese decision and debugging record, including failed attempts and security remediation.
-- Built deterministic contract tests, isolated mutation-red checks, anonymous live verification, and browser smoke for the existing milestone; corrected harness defects before accepting final green results.
-- Executed anonymous/A/B role-based browser walkthroughs and captured UX observations. The orchestrator rejected an initial boundary-input false positive, required a genuinely invalid corrected run, and disclosed the resulting accidental fixture rather than accepting the agent's initial verdict.
-- Implemented the loans vertical slice from an approved task contract: participant-scoped queries, server-derived lender snapshots, atomic state/listing/event transitions, three workshop views, real A/B acceptance, and product-owned frontend plus authoritative backend UTC date validation.
+- **Tiered review ("inspect the seal, not every brick")**: the owner approves only irreversible decisions (schema, state machine, authorization, external contracts, deployment, publication); each slice ships a review pack (file map, decision log with flagged autonomous choices, spot checks); mechanical fixes need only outcome reports.
+- **Two-stage verification**: implementation self-check, then a fresh independent reviewer reruns every command; verdicts, including BLOCKED, are preserved and never rewritten.
+- **Zero-context exploration**: a fresh agent with no source knowledge explores as a real user; the orchestrator re-verifies each finding, discards false positives, and converts real defects into regressions. An accidental listing publication was self-reported and retained for the record.
+- **On-site collaboration**: a dedicated project-space session executed the n8n live verification and the blog demo integration via task cards from the orchestrator, keeping the work visible to the owner in real time; independent re-review always remained a separate zero-context session, never the implementer.
+- **Model routing with explicit boundaries**: main orchestration on Kimi K3.1 Pro; background sessions used K3 High, then DeepSeek Flash under a short-lived dispatch rule, then a dual-tier K3 High / K2.8 rule. Running sessions never switch models; every task card states model, concurrency, and failure handling. A Kimi 429 quota cutoff interrupted the n8n implementation and the orchestrator completed it — recorded, not hidden.
+
+## AI responsibilities demonstrated
+
+- Read and translated the assignment; drafted the data model, state machine, authorization matrix, and automation contract; revised designs after human review.
+- Implemented the public UI, identity/listings, the loans vertical slice, admin, automation, and the demo; corrected middleware recursion, credential, and dependency issues.
+- Built the verification system itself: deterministic contracts, mutation-red proofs, anonymous/live checks, real A/B suites, clean-clone reproduction — and fixed harness defects before accepting green results (including its own false positives).
+- Diagnosed production-grade issues in the open: a Clerk handshake redirect, an n8n `append`-operation incompatibility that silently hung webhooks, a `responseCode` placement change, and a Windows lowercase-drive-letter Vitest failure.
+- Executed deployment steps under explicit authorization with MD5-verified artifact replacement, backups, and rollback paths; performed the pre-publication history sanitization and re-verified it.
 
 ## Process record
 
-The working source is a Chinese project field-notes file kept in the owner's private workspace. It is an internal record and is intentionally **not included in this public repository**.
-
-The intended delivery sequence is:
-
-1. Preserve engineering-relevant decisions, corrections, failures, and evidence in the field notes.
-2. Produce a structured, complete Chinese process document with privacy and secret review.
-3. Produce a concise English account of actual model usage, human decisions, corrections, and verification.
-
-The final English document will not publish private chat transcripts, internal personas, private project names, credentials, or unsupported claims of production experience.
+The working source is a Chinese project field-notes file kept in the owner's private workspace; it is intentionally **not included in this public repository**. The public account of the work is this document plus `docs/verification.md`. No private chat transcripts, internal personas, private project names, credentials, or unsupported production claims are published.
 
 ## Verification principle
 
-AI-generated output remains a draft until checked. Implementation claims must point to reproducible verification. Unrun checks and known limitations will be stated explicitly rather than replaced with a generic claim of success.
+AI-generated output remains a draft until checked. Implementation claims must point to reproducible verification. Unrun checks and known limitations are stated explicitly rather than replaced with a generic claim of success.

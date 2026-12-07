@@ -415,7 +415,7 @@ export default function App() {
 
       <footer className="demo-footer">
         <p>{t.footerNote}</p>
-        <a href="#source-pending-publication">{t.sourceLink}</a>
+        <a href="https://github.com/FEJerome/lendloop" target="_blank" rel="noopener noreferrer">{t.sourceLink}</a>
       </footer>
 
       {dialogTool && (

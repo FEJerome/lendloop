@@ -222,7 +222,7 @@ async function main() {
     const lp = await linkCtx.newPage();
     await lp.goto(`http://127.0.0.1:${PORT}/?lang=en`);
     const href = await lp.locator(".demo-footer a").getAttribute("href");
-    check("footer: source link stays a placeholder", href === "#source-pending-publication", `href=${href}`);
+    check("footer: source link points to the public repository", href === "https://github.com/FEJerome/lendloop", `href=${href}`);
     await linkCtx.close();
   } finally {
     await browser.close();

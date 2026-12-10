@@ -309,3 +309,11 @@ The complete Next.js integration (`42dc51c`) received a zero-context DeepSeek Fl
 That review blocked on two presentation/repeatability issues rather than a security defect: admin was squeezed into the navigation column with mobile table overflow, and the browser verifier assumed `Garden` was empty. The remediation (`6951527`) adds an admin-only full-width frame, contained table scrolling, and data-state-aware category verification. A second zero-context DeepSeek Flash review returned **PASS, zero blocking findings**: desktop main **1180px**, mobile document **373px within 390px**, table scrolling contained at **341/600px**, and three consecutive browser baseline runs passed without inventing an empty-state result.
 
 Full evidence and retained non-blocking observations are in the [frontend and admin evidence pack](evidence/2026-12-10-supabase-frontend/index.md). Complete n8n workflow evidence is recorded separately.
+
+## 20. Supabase n8n live loop — 2026-12-10
+
+The local production path produced real `requested` / `approved` / `returned` mock notifications and their three deterministic receipts. A replay returned 200 without another log effect; wrong signatures and a one-hour-old timestamp returned 401. A real overdue loan produced one reminder and receipt, with zero effects on a same-day `daily` rerun and in `once` mode.
+
+A request committed while n8n was stopped was later recovered by the pending sweep and received exactly one notification receipt. Production-mode HTTP 500 injection produced two groups of exactly three attempts two seconds apart, with visible Error Handler records. The temporary fault endpoint was removed, the valid service configuration and daily schedule were restored, restored runs produced real receipts, and synthetic loans were returned/cancelled through the state machine.
+
+The local container/network failures and the non-retried 404 probe remain documented rather than rewritten as successes. Full evidence is in the [Supabase n8n live evidence pack](evidence/2026-12-10-supabase-n8n-live/index.md). **Independent zero-context live review remains pending.**

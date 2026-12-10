@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   canonicalNotificationBody,
   isLoanNotificationPayload,
+  notificationFromDatabase,
+  notificationsFromLoanMutation,
   type LoanNotificationPayload,
 } from "@/lib/automation/notificationPayload";
 
@@ -51,5 +53,55 @@ describe("SA-PAYLOAD: payload guard", () => {
     const missingField: Record<string, unknown> = { ...GOLDEN_PAYLOAD };
     delete missingField.message;
     expect(isLoanNotificationPayload(missingField)).toBe(false);
+  });
+});
+
+describe("SA-PAYLOAD: database result mapping", () => {
+  const databaseNotification = {
+    event_id: "evt-1",
+    loan_id: "loan-1",
+    type: "requested",
+    listing_name: "Cordless drill",
+    recipient_profile_id: "user-1",
+    recipient_display_name: "Alice",
+    message: 'Bob requested to borrow "Cordless drill".',
+  };
+
+  it("SA-PAYLOAD-05 maps snake_case and does not leak recipient_profile_id", () => {
+    const mapped = notificationFromDatabase(databaseNotification);
+    expect(mapped).toEqual(GOLDEN_PAYLOAD);
+    expect(canonicalNotificationBody(mapped)).toBe(GOLDEN_BODY);
+    expect(mapped).not.toHaveProperty("recipientProfileId");
+  });
+
+  it("SA-PAYLOAD-06 includes every approval auto-rejection notification", () => {
+    const primary = { ...databaseNotification, event_id: "evt-approved", type: "approved" };
+    const rejectedOne = { ...databaseNotification, event_id: "evt-rejected-1", type: "rejected" };
+    const rejectedTwo = { ...databaseNotification, event_id: "evt-rejected-2", type: "rejected" };
+    const mapped = notificationsFromLoanMutation({
+      notification: primary,
+      auto_rejections: [
+        { loan_id: "loan-2", event_id: "evt-rejected-1", notification: rejectedOne },
+        { loan_id: "loan-3", event_id: "evt-rejected-2", notification: rejectedTwo },
+      ],
+    });
+    expect(mapped.map((item) => item.eventId)).toEqual([
+      "evt-approved",
+      "evt-rejected-1",
+      "evt-rejected-2",
+    ]);
+    expect(mapped.map((item) => item.type)).toEqual(["approved", "rejected", "rejected"]);
+  });
+
+  it("SA-PAYLOAD-07 malformed or incomplete mutation results fail loudly", () => {
+    expect(() => notificationsFromLoanMutation({ auto_rejections: [] })).toThrow(
+      /primary notification/,
+    );
+    expect(() =>
+      notificationsFromLoanMutation({
+        notification: databaseNotification,
+        auto_rejections: [{ loan_id: "loan-2" }],
+      }),
+    ).toThrow(/missing its notification/);
   });
 });

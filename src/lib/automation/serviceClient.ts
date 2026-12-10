@@ -15,7 +15,7 @@
  */
 
 import type { LoanNotificationPayload } from "./notificationPayload";
-import { isLoanNotificationPayload } from "./notificationPayload";
+import { notificationFromDatabase } from "./notificationPayload";
 
 /** Minimal env shape; `process.env` is assignable to it. */
 export type AutomationEnv = Record<string, string | undefined>;
@@ -114,6 +114,74 @@ export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
 }
 
+function malformedDatabaseResult(message: string): AutomationRpcError {
+  return new AutomationRpcError(message, 200);
+}
+
+function receiptFromDatabase(value: unknown): ReceiptWriteResult {
+  if (typeof value !== "object" || value === null) {
+    throw malformedDatabaseResult("automation RPC returned a malformed receipt");
+  }
+  const receipt = value as Record<string, unknown>;
+  if (
+    typeof receipt.key !== "string" ||
+    typeof receipt.inserted !== "boolean" ||
+    typeof receipt.receipt_id !== "string"
+  ) {
+    throw malformedDatabaseResult("automation RPC returned a malformed receipt");
+  }
+  return { key: receipt.key, inserted: receipt.inserted, receiptId: receipt.receipt_id };
+}
+
+function timestampFromDatabase(value: unknown, field: string): number {
+  const timestamp = typeof value === "number" ? value : Date.parse(String(value));
+  if (!Number.isFinite(timestamp)) {
+    throw malformedDatabaseResult(`automation RPC returned an invalid ${field}`);
+  }
+  return timestamp;
+}
+
+function overdueDigestFromDatabase(value: unknown): OverdueDigest {
+  if (typeof value !== "object" || value === null) {
+    throw malformedDatabaseResult("overdue_digest returned a malformed digest");
+  }
+  const digest = value as Record<string, unknown>;
+  if ((digest.mode !== "daily" && digest.mode !== "once") || !Array.isArray(digest.overdue)) {
+    throw malformedDatabaseResult("overdue_digest returned a malformed digest");
+  }
+  const overdue = digest.overdue.map((value): OverdueLoanView => {
+    if (typeof value !== "object" || value === null) {
+      throw malformedDatabaseResult("overdue_digest returned a malformed loan row");
+    }
+    const loan = value as Record<string, unknown>;
+    if (
+      typeof loan.loan_id !== "string" ||
+      typeof loan.listing_name !== "string" ||
+      typeof loan.borrower_display_name !== "string" ||
+      typeof loan.lender_display_name !== "string" ||
+      typeof loan.end_date !== "string"
+    ) {
+      throw malformedDatabaseResult("overdue_digest returned a malformed loan row");
+    }
+    return {
+      loanId: loan.loan_id,
+      listingName: loan.listing_name,
+      borrowerDisplayName: loan.borrower_display_name,
+      lenderDisplayName: loan.lender_display_name,
+      endDate: loan.end_date,
+      lastReminderAt:
+        loan.last_reminder_at == null
+          ? undefined
+          : timestampFromDatabase(loan.last_reminder_at, "last_reminder_at"),
+    };
+  });
+  return {
+    mode: digest.mode,
+    now: timestampFromDatabase(digest.now, "now"),
+    overdue,
+  };
+}
+
 export function createAutomationServiceClient(
   env: AutomationEnv = process.env,
   fetchFn: typeof fetch = fetch,
@@ -174,48 +242,55 @@ export function createAutomationServiceClient(
 
   return {
     async getOverdueDigest() {
-      return await rpc<OverdueDigest>("get_overdue_digest", {});
+      const result = await rpc<unknown>("overdue_digest", {});
+      return overdueDigestFromDatabase(result);
     },
 
     async recordReminderReceipt(args) {
-      return await rpc<ReceiptWriteResult>("record_reminder_receipt", {
-        loan_id: args.loanId,
-        utc_date: args.utcDate,
-        result: args.result ?? null,
+      const result = await rpc<unknown>("record_overdue_reminder_receipt", {
+        p_loan_id: args.loanId,
+        p_utc_date: args.utcDate,
+        p_result: args.result ?? null,
       });
+      return receiptFromDatabase(result);
     },
 
     async notificationReceiptExists(eventId) {
       return await rpc<{ exists: boolean }>("notification_receipt_exists", {
-        event_id: eventId,
+        p_event_id: eventId,
       });
     },
 
     async recordNotificationReceipt(args) {
-      return await rpc<ReceiptWriteResult>("record_notification_receipt", {
-        event_id: args.eventId,
-        loan_id: args.loanId,
-        result: args.result ?? null,
+      const result = await rpc<unknown>("record_notification_receipt", {
+        p_event_id: args.eventId,
+        p_loan_id: args.loanId,
+        p_result: args.result ?? null,
       });
+      return receiptFromDatabase(result);
     },
 
     async listPendingNotifications(args) {
-      const result = await rpc<{ notifications?: unknown }>("list_pending_notifications", {
-        older_than_ms: args.olderThanMs,
-        max_rows: args.limit,
+      const result = await rpc<unknown>("pending_notification_events", {
+        p_limit: args.limit,
+        p_min_age: `${args.olderThanMs} milliseconds`,
       });
-      const raw = Array.isArray(result?.notifications) ? result.notifications : [];
+      if (!Array.isArray(result)) {
+        throw malformedDatabaseResult(
+          "automation RPC pending_notification_events did not return an array",
+        );
+      }
       const notifications: LoanNotificationPayload[] = [];
-      for (const item of raw) {
-        if (!isLoanNotificationPayload(item)) {
+      for (const item of result) {
+        try {
+          notifications.push(notificationFromDatabase(item));
+        } catch {
           // A malformed row must be loud, not silently dropped: it indicates a
           // contract drift between the database RPC and this application.
-          throw new AutomationRpcError(
-            "automation RPC list_pending_notifications returned a malformed notification payload",
-            200,
+          throw malformedDatabaseResult(
+            "automation RPC pending_notification_events returned a malformed notification payload",
           );
         }
-        notifications.push(item);
       }
       return { notifications };
     },

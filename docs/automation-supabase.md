@@ -42,7 +42,7 @@ constant-time compare; GETs sign the empty body. Uniform semantics:
 
 | Endpoint | Body / query | Success 200 |
 | --- | --- | --- |
-| `GET /api/automation/overdue` | — | `{ mode, now, overdue: [...] }` from `get_overdue_digest` |
+| `GET /api/automation/overdue` | — | `{ mode, now, overdue: [...] }` from `overdue_digest`, mapped to the application wire shape |
 | `POST /api/automation/reminder-receipt` | `{ loanId: uuid, utcDate: "YYYY-MM-DD", result?: string }` | `{ ok, key, inserted, receiptId }` |
 | `GET /api/automation/notification-receipt?eventId=...` | — | `{ exists: boolean }` |
 | `POST /api/automation/notification-receipt` | `{ eventId: string, loanId: uuid, result?: string }` | `{ ok, key, inserted, receiptId }` |
@@ -59,15 +59,15 @@ enforce their own validation:
 
 | Function | Arguments | Returns |
 | --- | --- | --- |
-| `get_overdue_digest` | `{}` | `{ mode: "daily" \| "once", now: number, overdue: [{ loanId, listingName, borrowerDisplayName, lenderDisplayName, endDate, lastReminderAt? }] }` |
-| `record_reminder_receipt` | `{ loan_id, utc_date, result }` | `{ key, inserted, receiptId }`; idempotent on `overdue:{loanId}:{utcDate}`; patches `loans.last_reminder_at` only on insert |
-| `notification_receipt_exists` | `{ event_id }` | `{ exists: boolean }` for key `notify:{eventId}` |
-| `record_notification_receipt` | `{ event_id, loan_id, result }` | `{ key, inserted, receiptId }`; idempotent on `notify:{eventId}` |
-| `list_pending_notifications` | `{ older_than_ms, max_rows }` | `{ notifications: [...] }` — canonical payloads, ascending creation order, excluding events younger than `older_than_ms` and any event that already has a `notify:{eventId}` receipt |
+| `overdue_digest` | `{}` | Database: `{ mode, now: ISO timestamp, overdue: [{ loan_id, listing_name, borrower_display_name, lender_display_name, end_date, last_reminder_at }] }`; the service client maps this to `{ mode, now: number, overdue: [{ loanId, listingName, borrowerDisplayName, lenderDisplayName, endDate, lastReminderAt? }] }` |
+| `record_overdue_reminder_receipt` | `{ p_loan_id, p_utc_date, p_result }` | Database: `{ key, inserted, receipt_id }`; the service client maps `receipt_id` to `receiptId`. Idempotent on `overdue:{loanId}:{utcDate}`; patches `loans.last_reminder_at` only on insert |
+| `notification_receipt_exists` | `{ p_event_id }` | `{ exists: boolean }` for key `notify:{eventId}` |
+| `record_notification_receipt` | `{ p_event_id, p_loan_id, p_result }` | Database: `{ key, inserted, receipt_id }`; mapped to `{ key, inserted, receiptId }`. Idempotent on `notify:{eventId}` |
+| `pending_notification_events` | `{ p_limit, p_min_age: "600000 milliseconds" }` | Top-level array of database notification payloads, oldest first. The service client maps each `event_id/loan_id/listing_name/recipient_display_name` to the canonical camelCase wire fields and validates the result |
 
 Error mapping on the Next.js side: an RPC error whose message contains `Loan not found`
 maps to `UnknownLoanError` → HTTP 400. Any other failure → HTTP 500. Malformed rows in
-`list_pending_notifications` raise `AutomationRpcError` (loud) rather than being dropped.
+`pending_notification_events` raise `AutomationRpcError` (loud) rather than being dropped.
 
 ## 5. Notification dispatch (integration interface for the frontend slice)
 
@@ -75,18 +75,16 @@ After a loan RPC commits, the Next.js server mutation entry point calls:
 
 ```ts
 import { tryDispatchLoanNotification } from "@/lib/automation/dispatch";
+import { notificationsFromLoanMutation } from "@/lib/automation/notificationPayload";
 
-// rpcResult carries the committed event id + canonical payload fields.
-const dispatch = await tryDispatchLoanNotification({
-  eventId: rpcResult.eventId,
-  loanId: rpcResult.loanId,
-  type: rpcResult.type,
-  listingName: rpcResult.listingName,
-  recipientDisplayName: rpcResult.recipientDisplayName,
-  message: rpcResult.message,
-});
-// dispatch.ok === false means the event is committed but not yet delivered;
-// it stays recoverable through the pending-notifications sweep.
+// The committed RPC returns a primary notification and, for approval, any
+// auto-rejection notifications. Every one is mapped and dispatched.
+const notifications = notificationsFromLoanMutation(rpcResult);
+for (const notification of notifications) {
+  const dispatch = await tryDispatchLoanNotification(notification);
+  // dispatch.ok === false means the event is committed but not yet delivered;
+  // it stays recoverable through the pending-notifications sweep.
+}
 ```
 
 - `canonicalNotificationBody` fixes the wire shape and key order; the golden vector

@@ -14,7 +14,7 @@ export default defineConfig({
     // tests/db-mutation (vitest.db-mutation.config.mts, `npm run
     // test:db:mutation`); both require a running local Supabase stack and are
     // deliberately not part of `npm test`.
-    include: ["tests/contract/**/*.test.ts"],
+    include: ["tests/contract/**/*.test.ts", "tests/automation/**/*.test.ts"],
     restoreMocks: true,
     unstubEnvs: true,
   },

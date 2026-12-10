@@ -126,7 +126,7 @@ function AdminDashboardInner() {
             {loans.data.length === 0 ? (
               <p className="loan-empty">No loans yet.</p>
             ) : (
-              <table className="admin-table">
+              <div className="admin-table-scroll"><table className="admin-table">
                 <thead>
                   <tr>
                     <th scope="col">Listing</th>
@@ -147,7 +147,7 @@ function AdminDashboardInner() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </section>
         )}
@@ -158,7 +158,7 @@ function AdminDashboardInner() {
             {listings.data.length === 0 ? (
               <p className="loan-empty">No listings yet.</p>
             ) : (
-              <table className="admin-table">
+              <div className="admin-table-scroll"><table className="admin-table">
                 <thead>
                   <tr>
                     <th scope="col">Name</th>
@@ -197,7 +197,7 @@ function AdminDashboardInner() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </section>
         )}
@@ -208,7 +208,7 @@ function AdminDashboardInner() {
             {users.data.length === 0 ? (
               <p className="loan-empty">No users yet.</p>
             ) : (
-              <table className="admin-table">
+              <div className="admin-table-scroll"><table className="admin-table">
                 <thead>
                   <tr>
                     <th scope="col">Name</th>
@@ -242,7 +242,7 @@ function AdminDashboardInner() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </section>
         )}
@@ -264,7 +264,7 @@ export function AdminDashboard() {
         <AuthControls />
       </header>
 
-      <div className="app-frame">
+      <div className="app-frame admin-frame">
         {status === "loading" || (status === "signed-in" && profile === undefined) ? (
           <main className="app-main">
             <p className="loading-note">Checking access…</p>

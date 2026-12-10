@@ -76,10 +76,30 @@ try {
   assert.equal(await anonymous.getByRole("button", { name: "My workshop", exact: true }).count(), 0, "Anonymous user saw the workshop navigation item");
   summary.assertions.push("anonymous: sign-in CTA visible, workshop navigation and listing manager hidden");
 
-  await anonymous.getByRole("button", { name: "Garden", exact: true }).click();
-  await anonymous.getByRole("heading", { name: "No tools here yet." }).waitFor();
-  assert.equal(await anonymous.getByRole("button", { name: "Garden", exact: true }).getAttribute("aria-pressed"), "true");
-  summary.assertions.push("anonymous: category filter and empty state work");
+  let emptyCategory = null;
+  for (const category of ["Garden", "Kitchen", "Outdoor", "DIY & repair"]) {
+    await anonymous.getByRole("button", { name: category, exact: true }).click();
+    await anonymous.waitForLoadState("networkidle");
+    await anonymous.waitForFunction(() => {
+      const text = document.querySelector(".result-count")?.textContent ?? "";
+      return text.startsWith("Showing");
+    });
+    const rows = anonymous.locator(".tool-row");
+    const rowCount = await rows.count();
+    if (rowCount === 0) {
+      await anonymous.getByRole("heading", { name: "No tools here yet." }).waitFor();
+      assert.equal(await anonymous.getByRole("button", { name: category, exact: true }).getAttribute("aria-pressed"), "true");
+      emptyCategory = category;
+      break;
+    }
+    const renderedCategories = await rows.locator(".tool-facts span:first-child").allTextContents();
+    assert.ok(renderedCategories.every((value) => value === category), `${category} filter leaked another category`);
+  }
+  if (emptyCategory) {
+    summary.assertions.push(`anonymous: category filter and empty state work (${emptyCategory})`);
+  } else {
+    summary.assertions.push("anonymous: every category filter returned only its own rows; empty-state assertion not applicable because every category has public tools");
+  }
 
   await anonymous.getByRole("button", { name: "All tools", exact: true }).click();
   await anonymous.locator(".tool-row").first().waitFor();

@@ -1259,6 +1259,17 @@ a:focus-visible {
 
 /* Admin console */
 
+.admin-frame .app-main {
+  grid-column: 1 / -1;
+}
+
+.admin-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .admin-section {
   margin-top: 32px;
 }
@@ -1270,6 +1281,7 @@ a:focus-visible {
 
 .admin-table {
   width: 100%;
+  min-width: 600px;
   border-collapse: collapse;
   margin-top: 12px;
   background: var(--white);

@@ -1,0 +1,1 @@
+-- synthetic seed only; see docs/supabase-database.md

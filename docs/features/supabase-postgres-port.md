@@ -38,6 +38,20 @@ The alternative implementation must preserve the required behavior in `docs/requ
 
 The original implementation is the behavioral reference, not a source of Supabase or RLS claims. Any deliberate semantic difference must be recorded here and approved before implementation.
 
+### Recorded implementation decisions and semantic differences
+
+Approved by the planning desk (LL-SUPA-001) and implemented on the `supabase-db-rls` branch:
+
+1. **Profiles are created by an `auth.users` registration trigger**, not by a lazy ensure mutation. There is no `ensure_profile` RPC and no window where an authenticated user lacks a profile. The trigger never assigns `admin`/`trusted_lender`; signup metadata cannot inject them.
+2. **The public field whitelist is column-level grants + RLS, with no view.** `anon`/`authenticated` may SELECT exactly `id, name, category, condition, description, status` on `listings`, limited to available, non-deleted rows. `owner_id`, `deleted_at`, `created_at` are unreadable at the database permission layer; public queries must name the six columns explicitly (`select=*` fails).
+3. **Admin bootstrap is `scripts/bootstrap-admin.mjs`** driven by `ADMIN_SUPABASE_USER_IDS` (the `ADMIN_CLERK_USER_IDS` counterpart). It synchronizes promote/demote when run — it does not re-evaluate per request or per login; re-run it after an allowlisted user's first sign-up. Users can never self-promote.
+4. **Every notification-producing loan mutation RPC returns the canonical notification payload** for its event(s) (`event_id`, `loan_id`, `type`, `listing_name`, `recipient_profile_id`, `recipient_display_name`, `message`). Recipient rule: `requested`/`returnRequested` → lender; `approved`/`rejected`/`cancelled`/`returned` → borrower. The Next.js server dispatches outbound notifications from these return values instead of re-reading recipient data through restricted RLS.
+5. **Notification recovery without an outbox table**: `loan_events` is the source of truth, `automation_receipts` (`notify:{eventId}`) the deterministic dedupe guard. `pending_notification_events(p_limit, p_min_age)` and `get_notification_event(p_event_id)` (service_role only) let n8n compensation polling re-fetch unreceipted events; the default 10-minute minimum age lets the immediate dispatch path win races. Absolute zero duplicate mock-log lines under concurrency is not claimed; business effects and receipts are idempotent.
+6. **`public.loans` is in the `supabase_realtime` publication** as an invalidation signal only (frontend keeps a polling fallback). RLS is unchanged: subscribers only receive events for rows their own SELECT policy admits.
+7. **Types**: loan dates use the PostgreSQL `date` type (malformed dates are rejected at cast time rather than by regex, so the exact error wording differs from Convex; the accept/reject behavior matches, including the one-year start ceiling and 90-day span). Timestamps are `timestamptz` serialized as ISO strings instead of Convex millisecond numbers. RPC JSON payloads use snake_case keys; the application layer maps them to the canonical camelCase wire fields (`eventId/loanId/type/listingName/recipientDisplayName/message` for notifications).
+8. **Local config** uses the CLI 3.5.0 `supabase/config.jsonc` format with `api.auto_expose_new_tables = false`; every grant is explicit and versioned in migrations.
+
+
 ## 3. Target architecture
 
 ```text

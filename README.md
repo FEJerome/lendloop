@@ -2,15 +2,19 @@
 
 > Borrow what you need. Lend what you don’t.
 
-LendLoop is a neighborhood tool-lending application built as a full-stack take-home assignment. The repository is currently in its local implementation phase and is not yet public.
+LendLoop is a neighborhood tool-lending application built as a full-stack take-home assignment. The original implementation uses Clerk and Convex; a complete Supabase/PostgreSQL implementation is also available.
 
-## Planned stack
+## Implementation stack
 
 - Next.js and TypeScript
 - Clerk for authentication
 - Convex for data, server functions, and authorization
 - Self-hosted n8n for request notifications and overdue reminders
 - HMAC-signed automation requests and mock notification logs
+
+## Alternative implementation
+
+A complete Supabase/PostgreSQL implementation—with Supabase Auth, SQL migrations, row-level security, transactional RPC functions, and n8n automation—is maintained on the [`supabase-postgres`](https://github.com/FEJerome/lendloop/tree/supabase-postgres) branch. It includes real PostgreSQL/JWT tests, cross-user authorization negatives, browser A/B verification, and live automation evidence.
 
 ## Documentation
 

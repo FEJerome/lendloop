@@ -100,6 +100,9 @@ flow, recorded in the feature doc.
   `id, name, category, condition, description, status`. `owner_id`,
   `deleted_at`, `created_at` are denied at the permission layer; `select=*`
   fails. Clients must name the six columns explicitly.
+- `list_public_listings(p_category)` is the ordered public-shelf RPC. It
+  returns the same six fields, newest first, without granting `created_at` to
+  callers. Use the direct six-column read only when ordering is unnecessary.
 - No INSERT/UPDATE/DELETE is granted to `anon`/`authenticated` anywhere:
   all writes flow through the RPCs below, so the state machine cannot be
   bypassed by direct table writes.
@@ -128,6 +131,13 @@ Recipient rule (frozen): `requested`/`returnRequested` → lender;
 `approved`/`rejected`/`cancelled`/`returned` → borrower. The application layer
 maps these to the canonical wire body `eventId / loanId / type / listingName /
 recipientDisplayName / message`.
+
+### Public catalog (EXECUTE → `anon`, `authenticated`)
+
+- `list_public_listings(p_category text default null)` → an array containing
+  exactly the six public listing fields, filtered to available, non-deleted
+  rows and ordered `created_at DESC, id DESC`. The timestamp is used only for
+  ordering inside the function and is never returned.
 
 ### User-facing (EXECUTE → `authenticated`; `get_my_profile` also `anon`)
 

@@ -151,6 +151,40 @@ describe("public listing read surface", () => {
     ]);
   });
 
+  it("returns the ordered public shelf through a six-column RPC without exposing created_at", async () => {
+    const olderId = await createListingViaRpc(`Shelf older ${crypto.randomUUID().slice(0, 8)}`);
+    const newerId = await createListingViaRpc(`Shelf newer ${crypto.randomUUID().slice(0, 8)}`);
+    const deletedId = await createListingViaRpc(`Shelf RPC deleted ${crypto.randomUUID().slice(0, 8)}`);
+    await pgQuery(
+      `update public.listings
+       set created_at = case id when $1 then now() - interval '1 day' else now() end
+       where id in ($1, $2)`,
+      [olderId, newerId],
+    );
+    await rpc(userClient("admin"), "admin_soft_delete_listing", { p_listing_id: deletedId });
+
+    const result = await rpc<Array<Record<string, unknown>>>(anonClient(), "list_public_listings", {
+      p_category: "Garden",
+    });
+    expect(result.error).toBeNull();
+    expect(result.data).not.toBeNull();
+    const ids = result.data!.map((row) => row.id);
+    expect(ids.indexOf(newerId)).toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf(olderId)).toBeGreaterThan(ids.indexOf(newerId));
+    expect(ids).not.toContain(deletedId);
+    const row = result.data!.find((item) => item.id === newerId)!;
+    expect(Object.keys(row).sort()).toEqual([
+      "category",
+      "condition",
+      "description",
+      "id",
+      "name",
+      "status",
+    ]);
+    expect(row).not.toHaveProperty("created_at");
+    expect(row).not.toHaveProperty("owner_id");
+  });
+
   it("makes private columns (owner_id, deleted_at, created_at) unreadable at the permission layer", async () => {
     for (const column of ["owner_id", "deleted_at", "created_at"]) {
       const result = await anonClient().from("listings").select(`id, ${column}`).limit(1);

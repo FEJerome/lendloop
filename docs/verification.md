@@ -321,3 +321,9 @@ The local container/network failures remain documented rather than rewritten as 
 ## 21. Supabase clean-clone reproduction — 2026-12-10
 
 A new `file://` clone of `supabase-postgres` at `05eea04` was created in an empty directory with no previous dependencies or generated artifacts. After root and demo installs, it independently passed **94/94 application tests, 18/18 frontend mutation-red probes, lint, typecheck, and the Next.js production build**. Against the shared local Supabase stack, it also passed **50/50 real database tests, 5/5 defect probes, and 50/50 again after restoration**. Details are in the [clean-clone evidence pack](evidence/2026-12-10-supabase-clean-clone/index.md).
+
+## 22. Supabase acceptance matrix and final owner gate — 2026-12-10
+
+The [Supabase acceptance matrix](evidence/2026-12-10-supabase-acceptance-matrix/index.md) maps every required product area to its implementation and independent/runtime evidence: public/auth/listings, the complete loan state machine, admin, RLS/RPC, migrations, immediate and recovery notifications, overdue policies, signatures/replay, retries, deterministic effects, responsive UX, and clean-clone reproduction.
+
+The final zero-context version-candidate review returned **GO** with zero remaining blocking findings, and the owner subsequently completed the desktop/mobile visual walkthrough and replied **“视觉通过”**. Within the original take-home and approved alternative-backend scope, the branch is ready for push and portfolio presentation. Hosted production operations, real users, natural 06:00 UTC observation, and the optional partner-feed increment remain outside the claim.

@@ -293,3 +293,11 @@ On the `supabase-postgres` branch, commit `d7527bf` adds HMAC route handlers, ca
 Implementation self-check and a fresh zero-context K3 High independent re-review both passed with zero blocking findings: **36/36 automation tests, 119/119 complete unit/contract tests, lint PASS, and typecheck PASS** after installing the demo package's already-declared dependencies. The integration session repeated **119/119 tests, lint, and typecheck** after fast-forwarding the reviewed commit into `supabase-postgres`.
 
 Full scope, non-blocking observations, and the clean-setup prerequisite are preserved in the [Supabase automation evidence pack](evidence/2026-12-10-supabase-automation/index.md). **Live PostgreSQL RPC and n8n execution are not yet claimed**; replay, stale signatures, outage recovery, retry counts, and restoration remain pending integrated verification.
+
+## 18. Supabase database and live application adapter — 2026-12-10
+
+The database implementation (`071d410` / `ffca048` / `619a456`) passed a fresh zero-context K3 High review: eight migrations rebuilt successfully, **83/83 original contracts, 46/46 real PostgreSQL tests, 5/5 defect probes**, post-restoration **46/46**, lint and typecheck. Five synthetic GoTrue users with real JWTs exercised RLS/RPC through PostgREST, including a real concurrent approval probe.
+
+That review prevented a false integration claim by proving that the original automation client calls failed with `PGRST202`. `be25fba` aligns all five RPC names, parameters, and result mappings and adds live application/database tests. A second zero-context K3 High review returned **PASS**: **123/123 unit contracts, 40/40 automation tests, 49/49 real database/adapter tests, 5/5 defect probes**, post-restoration **49/49**, lint and typecheck, with no `PGRST202` anywhere in the five real calls.
+
+`15aec78` then isolated old synthetic notification events so repeated runs cannot crowd out the pending-recovery fixtures; the real suite passed **49/49 twice consecutively**. Full details and non-blocking boundaries are in the [database and adapter evidence pack](evidence/2026-12-10-supabase-database/index.md). **This verifies PostgreSQL and the application adapter, not yet the complete n8n workflow loop or the frontend's production dispatch wiring.**

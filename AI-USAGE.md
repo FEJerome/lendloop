@@ -52,3 +52,27 @@ The working source is a Chinese project field-notes file kept in the owner's pri
 ## Verification principle
 
 AI-generated output remains a draft until checked. Implementation claims must point to reproducible verification. Unrun checks and known limitations are stated explicitly rather than replaced with a generic claim of success.
+
+## Supabase/PostgreSQL implementation
+
+The `supabase-postgres` branch is a complete second backend implementation rather than a generated stack relabel. The owner kept the original Clerk/Convex delivery on `main`, approved a long-lived alternative branch, and required local-only development with separate deployment and publication gates.
+
+Human decisions included:
+
+- using Supabase Auth natively with `auth.uid()` rather than simulating PostgreSQL identity through the previous provider;
+- versioned migrations, column-level public field grants, RLS, transactional RPCs, and direct-write denial;
+- preserving the original product state machine, admin behavior, responsive UX, and notification reliability rather than reducing the port to a happy-path demo;
+- keeping `main` unchanged and updating it later only with a pointer to the completed alternative branch;
+- requiring real PostgreSQL/JWT tests, independent reviews, real browser A/B, and live n8n evidence before presenting the implementation as complete.
+
+AI sessions implemented the schema, Auth/SSR integration, complete UI, RLS/RPC suite, automation adapters, and n8n workflows in separately owned worktrees. Independent fresh sessions reviewed each major slice. When resource scheduling changed, new review sessions used DeepSeek Flash while existing sessions kept their original models; no running session was switched mid-task.
+
+The verification system itself caught and corrected substantive issues rather than preserving the first green narrative:
+
+- five automation RPC interface mismatches were found by real PostgREST calls and fixed in the application adapter;
+- a concurrent-approval test proved row locking rather than assuming it;
+- admin desktop/mobile overflow and a data-dependent browser assumption were fixed and independently remeasured;
+- receipt-failure review exposed duplicate append-only mock effects, so the workflows were changed to deterministic per-event/per-day files and retested under repeated failure;
+- stale generated artifacts from a temporary fault route were removed before the final typecheck.
+
+Current evidence includes 94 deterministic application tests, 18 frontend mutation-red probes, 50 real PostgreSQL/JWT tests, 5 database defect probes, 28 real two-user browser assertions, responsive admin checks, and live n8n notification/replay/signature/overdue/recovery/retry verification. A clean clone of `supabase-postgres` independently passed the same 94/18/50/5 groups, lint, typecheck, and production build. Exact commands, independent verdicts, preserved failures, and remaining production boundaries are indexed in `docs/verification.md`.

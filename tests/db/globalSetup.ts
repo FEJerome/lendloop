@@ -106,6 +106,19 @@ export default async function globalSetup() {
   // Admin fixture promotion (idempotent).
   await pgQuery("update public.profiles set role = 'admin' where id = $1", [users.admin.id]);
 
+  // Keep the disposable suite deterministic across repeated runs. Other test
+  // cases create loan events without delivering notifications; receipt those
+  // old synthetic events so they cannot crowd out the events aged by the
+  // pending-recovery tests. This runs only against the configured local test
+  // stack and never deletes loans, events, users, or prior audit evidence.
+  await pgQuery(
+    `insert into public.automation_receipts (key, workflow_type, loan_id, result)
+     select 'notify:' || id::text, 'request_notification', loan_id,
+            'local-test-suite-pending-cleanup'
+     from public.loan_events
+     on conflict (key) do nothing`,
+  );
+
   writeContext({ users });
   console.log(`[db-tests] context ready: ${TEST_USER_NAMES.length} users with real GoTrue JWTs`);
 }

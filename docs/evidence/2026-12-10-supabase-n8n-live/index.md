@@ -73,12 +73,13 @@ The first independent live review confirmed the production chain but blocked on 
 1. **Mock-log duplication after receipt failure.** The aggregated append-only logs allowed a failed receipt write to produce multiple entries for one deterministic key. The workflows now write one deterministic file per notification event and per loan/UTC-day reminder. Recovery overwrites the same file instead of appending.
 2. **Stale generated retry route.** The temporary fault route was removed from source, but `.next` still referenced it and the source directory remained empty. The generated `.next` directory and empty source directory were removed, followed by a successful typecheck.
 
-A real receipt-500 probe was then run twice against the same overdue fixture. Both runs left exactly one line in the deterministic reminder file and zero receipts. After restoring the correct receipt URL, a successful run still had one line and exactly one receipt:
+The implementation log initially recorded two file measurements, but raw n8n history confirms **one failed execution** (execution 64). A separate independent execution (execution 69) forced another write of the same deterministic file by clearing only the synthetic loan's `last_reminder_at`. The evidence therefore uses one failed execution plus an independently forced rewrite, not two claimed failed executions:
 
-- `deterministic-log-failure-result.json`
+- `deterministic-log-failure-result.json` (the two original file measurements)
+- `deterministic-log-evidence-clarification.json` (execution-id reconciliation)
 - `deterministic-log-restored-result.json`
 
-The fixture was returned through the normal state machine, the temporary route and empty directory were removed, and the static suite increased to **94/94** with **18/18** frontend defect probes, lint, and typecheck passing. `tests/automation/workflows.test.ts` pins the deterministic-file contract for both workflows.
+Across the failed execution, independent forced rewrite, and restored execution, the deterministic reminder file always had one line. The restored execution produced exactly one receipt. The fixture was returned through the normal state machine, the temporary route and empty directory were removed, and the generated `.next` directory was cleared again after the final fault-injection run. A subsequent dev restart and typecheck passed with zero retry-route artifacts. The static suite increased to **94/94** with **18/18** frontend defect probes and lint passing. `tests/automation/workflows.test.ts` pins the deterministic-file contract for both workflows.
 
 ## Independent-review boundary
 

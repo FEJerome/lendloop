@@ -15,9 +15,9 @@ import { jsonResponse, readAndVerifyAutomationRequest } from "@/lib/automation/v
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export const PENDING_MIN_AGE_MS = 10 * 60 * 1000;
-export const PENDING_DEFAULT_LIMIT = 50;
-export const PENDING_MAX_LIMIT = 200;
+const PENDING_MIN_AGE_MS = 10 * 60 * 1000;
+const PENDING_DEFAULT_LIMIT = 50;
+const PENDING_MAX_LIMIT = 200;
 
 function parseLimit(raw: string | null): number | null {
   if (raw === null) return PENDING_DEFAULT_LIMIT;

@@ -1,17 +1,16 @@
 "use client";
 
-import { Show } from "@clerk/nextjs";
-import { useQuery } from "convex/react";
 import { useState } from "react";
-import type { Doc } from "../../convex/_generated/dataModel";
-import { api } from "../../convex/_generated/api";
 import { categories, conditionLabels, type ToolCategory } from "@/data/categories";
 import { ToolIcon, type ToolKind } from "@/components/tool-icon";
 import { LoanRequestForm } from "@/components/loan-request-form";
+import { useSession } from "@/components/supabase-provider";
+import { listMyBorrowing, listMyListings, listPublicListings } from "@/lib/queries";
+import { useRemoteData } from "@/lib/useRemoteData";
+import type { LoanView, MyListing, PublicListing } from "@/lib/loanViews";
 
 const filters = ["All tools", ...categories] as const;
 type Filter = (typeof filters)[number];
-type PublicListing = Pick<Doc<"listings">, "_id" | "name" | "category" | "condition" | "description" | "status">;
 
 function iconForTool(name: string): ToolKind {
   const normalized = name.toLowerCase();
@@ -24,18 +23,22 @@ function iconForTool(name: string): ToolKind {
   return "tool";
 }
 
-function SignedInListingAction({ listing, onRequest }: { listing: PublicListing; onRequest: () => void }) {
-  const currentUser = useQuery(api.users.current, {});
-  const mine = useQuery(api.listings.listMine, currentUser ? {} : "skip");
-  const borrowing = useQuery(api.loans.listBorrowing, currentUser ? {} : "skip");
-  if (currentUser === undefined || (currentUser && (mine === undefined || borrowing === undefined))) {
+type ListingActionProps = {
+  listing: PublicListing;
+  myListings: MyListing[] | undefined;
+  borrowing: LoanView[] | undefined;
+  onRequest: () => void;
+};
+
+function SignedInListingAction({ listing, myListings, borrowing, onRequest }: ListingActionProps) {
+  if (myListings === undefined || borrowing === undefined) {
     return <button className="secondary-action request-action" type="button" disabled>Preparing…</button>;
   }
-  if (mine?.some((item) => item._id === listing._id)) {
+  if (myListings.some((item) => item.id === listing.id)) {
     return <span className="owner-label">Your listing</span>;
   }
-  const activeLoan = borrowing?.find((loan) =>
-    loan.listingId === listing._id
+  const activeLoan = borrowing.find((loan) =>
+    loan.listingId === listing.id
     && (loan.status === "requested" || loan.status === "approved" || loan.status === "returnRequested"));
   if (activeLoan) {
     const label = activeLoan.status === "requested"
@@ -49,18 +52,32 @@ function SignedInListingAction({ listing, onRequest }: { listing: PublicListing;
 }
 
 export function ToolCatalog() {
+  const { supabase, status } = useSession();
+  const signedIn = status === "signed-in";
   const [activeFilter, setActiveFilter] = useState<Filter>("All tools");
   const [requestListing, setRequestListing] = useState<PublicListing | null>(null);
-  const listings = useQuery(
-    api.listings.listPublic,
-    activeFilter === "All tools" ? {} : { category: activeFilter as ToolCategory },
+  const category = activeFilter === "All tools" ? undefined : (activeFilter as ToolCategory);
+  const { data: listings, loading } = useRemoteData(
+    () => listPublicListings(supabase, category),
+    [supabase, category],
+  );
+  // One shared pair of owner/borrower queries for every card's action slot;
+  // undefined while anonymous (RPCs would reject) so cards show "Preparing…"
+  // only in the brief signed-in loading window.
+  const mine = useRemoteData(
+    () => (signedIn ? listMyListings(supabase) : Promise.resolve(undefined)),
+    [supabase, signedIn],
+  );
+  const borrowing = useRemoteData(
+    () => (signedIn ? listMyBorrowing(supabase) : Promise.resolve(undefined)),
+    [supabase, signedIn],
   );
 
   return (
     <section className="catalog" id="tools" aria-labelledby="catalog-title">
       <div className="section-heading">
         <div>
-          <p className="sample-label">Live catalog · Convex</p>
+          <p className="sample-label">Live catalog · Supabase</p>
           <h2 id="catalog-title">The neighborhood shelf</h2>
         </div>
         <p className="catalog-note">
@@ -83,19 +100,19 @@ export function ToolCatalog() {
       </div>
 
       <p className="result-count" aria-live="polite">
-        {listings === undefined
+        {loading || listings === undefined
           ? "Loading tools…"
           : `Showing ${listings.length} ${listings.length === 1 ? "tool" : "tools"}`}
       </p>
 
       <div className="tool-list">
-        {listings !== undefined && listings.length === 0 ? (
+        {!loading && listings !== undefined && listings.length === 0 ? (
           <div className="empty-state">
             <h3>No tools here yet.</h3>
             <p>Try another category, or sign in to lend the first one.</p>
           </div>
         ) : listings?.map((listing) => (
-          <article className="tool-row" key={listing._id} data-listing-id={listing._id}>
+          <article className="tool-row" key={listing.id} data-listing-id={listing.id}>
             <div className="tool-icon-wrap">
               <ToolIcon kind={iconForTool(listing.name)} />
             </div>
@@ -109,9 +126,14 @@ export function ToolCatalog() {
             </div>
             <div className="tool-availability">
               <span className="availability">Available</span>
-              <Show when="signed-in">
-                <SignedInListingAction listing={listing} onRequest={() => setRequestListing(listing)} />
-              </Show>
+              {signedIn && (
+                <SignedInListingAction
+                  listing={listing}
+                  myListings={mine.data}
+                  borrowing={borrowing.data}
+                  onRequest={() => setRequestListing(listing)}
+                />
+              )}
             </div>
           </article>
         ))}

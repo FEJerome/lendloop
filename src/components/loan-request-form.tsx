@@ -1,20 +1,17 @@
 "use client";
 
-import { useMutation } from "convex/react";
 import { useEffect, useState } from "react";
-import type { Id } from "../../convex/_generated/dataModel";
-import { api } from "../../convex/_generated/api";
-import { todayUtc, addUtcDays, validateLoanDates, MAX_START_OFFSET_DAYS, MAX_LOAN_SPAN_DAYS } from "../../convex/lib/loanDates";
+import { todayUtc, addUtcDays, validateLoanDates, MAX_START_OFFSET_DAYS, MAX_LOAN_SPAN_DAYS } from "@/lib/loan-dates";
 import { humanError } from "@/lib/errors";
+import { requestLoan } from "@/lib/loanActions";
 import { showMyRequests } from "@/lib/workshop-events";
 
 type Props = {
-  listing: { _id: Id<"listings">; name: string };
+  listing: { id: string; name: string };
   onClose: () => void;
 };
 
 export function LoanRequestForm({ listing, onClose }: Props) {
-  const requestLoan = useMutation(api.loans.request);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [errors, setErrors] = useState<{ start?: string; end?: string; form?: string }>({});
@@ -55,7 +52,7 @@ export function LoanRequestForm({ listing, onClose }: Props) {
 
     setSubmitting(true);
     try {
-      await requestLoan({ listingId: listing._id, startDate, endDate });
+      await requestLoan({ listingId: listing.id, startDate, endDate });
       setSucceeded(true);
     } catch (cause) {
       setErrors({ form: humanError(cause, "Could not send the loan request") });

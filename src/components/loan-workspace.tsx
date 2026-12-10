@@ -1,14 +1,15 @@
 "use client";
 
-import { Show } from "@clerk/nextjs";
-import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
-import type { Doc } from "../../convex/_generated/dataModel";
-import { api } from "../../convex/_generated/api";
+import { useState } from "react";
 import { humanError } from "@/lib/errors";
 import { loanCompletionMessage, RETURN_REQUESTED_MESSAGE } from "@/lib/loan-feedback";
+import { transitionLoan, type TransitionResult } from "@/lib/loanActions";
+import type { LoanAction } from "@/lib/server/loanMutations";
 import { ListingManager } from "@/components/listing-manager";
-import { LoanList, type LoanAction } from "@/components/loan-list";
+import { LoanList } from "@/components/loan-list";
+import { useSession } from "@/components/supabase-provider";
+import { listIncomingRequests, listMyBorrowing } from "@/lib/queries";
+import { useRemoteData } from "@/lib/useRemoteData";
 
 const tabs = [
   { id: "listings", label: "My listings" },
@@ -23,67 +24,58 @@ type Props = {
   onTabChange: (tab: WorkshopTab) => void;
 };
 
-export function LoanWorkspace({ activeTab, onTabChange }: Props) {
-  return (
-    <Show when="signed-in">
-      <LoanWorkspaceInner activeTab={activeTab} onTabChange={onTabChange} />
-    </Show>
-  );
+export function LoanWorkspace(props: Props) {
+  const { status } = useSession();
+  if (status !== "signed-in") return null;
+  return <LoanWorkspaceInner {...props} />;
+}
+
+function actionSuccessMessage(action: LoanAction, result: TransitionResult): string {
+  if (action === "approve") {
+    const count = result.autoRejectedCount ?? 0;
+    const autoNote = count > 0
+      ? ` ${count} conflicting ${count === 1 ? "request was" : "requests were"} automatically rejected.`
+      : "";
+    return `Loan approved.${autoNote} This tool is unavailable until it is returned or cancelled.`;
+  }
+  if (action === "reject") {
+    return "Request rejected. The listing remains available to other neighbors.";
+  }
+  if (action === "cancel") {
+    return loanCompletionMessage("cancel", result.availabilityRestored ?? null);
+  }
+  if (action === "requestReturn") {
+    return RETURN_REQUESTED_MESSAGE;
+  }
+  return loanCompletionMessage("return", result.availabilityRestored ?? null);
 }
 
 function LoanWorkspaceInner({ activeTab, onTabChange }: Props) {
-  const ensureUser = useMutation(api.users.ensure);
-  const approve = useMutation(api.loans.approve);
-  const reject = useMutation(api.loans.reject);
-  const cancel = useMutation(api.loans.cancel);
-  const requestReturn = useMutation(api.loans.requestReturn);
-  const markReturned = useMutation(api.loans.markReturned);
-  const confirmReturned = useMutation(api.loans.confirmReturned);
-  const [profileReady, setProfileReady] = useState(false);
+  const { supabase, profile, status } = useSession();
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const borrowing = useQuery(api.loans.listBorrowing, profileReady ? {} : "skip");
-  const incoming = useQuery(api.loans.listIncoming, profileReady ? {} : "skip");
-  const pendingCount = incoming?.filter((loan) => loan.status === "requested" || loan.status === "returnRequested").length ?? 0;
+  // The database auth trigger creates the profile synchronously at sign-up;
+  // `profileReady` only covers the brief read window (and retries via polling).
+  const profileReady = status === "signed-in" && profile != null;
+  const borrowing = useRemoteData(
+    () => (profileReady ? listMyBorrowing(supabase) : Promise.resolve([])),
+    [supabase, profileReady],
+  );
+  const incoming = useRemoteData(
+    () => (profileReady ? listIncomingRequests(supabase) : Promise.resolve([])),
+    [supabase, profileReady],
+  );
+  const pendingCount = incoming.data?.filter((loan) => loan.status === "requested" || loan.status === "returnRequested").length ?? 0;
 
-  useEffect(() => {
-    let active = true;
-    ensureUser()
-      .then(() => { if (active) setProfileReady(true); })
-      .catch((cause: unknown) => {
-        if (active) setError(humanError(cause, "Could not initialize your profile"));
-      });
-    return () => { active = false; };
-  }, [ensureUser]);
-
-  async function handleAction(action: LoanAction, loanId: Doc<"loans">["_id"]) {
+  async function handleAction(action: LoanAction, loanId: string) {
     setSubmittingId(loanId);
     setMessage(null);
     setError(null);
     try {
-      if (action === "approve") {
-        const result = await approve({ loanId });
-        const autoNote = result.autoRejectedCount > 0
-          ? ` ${result.autoRejectedCount} conflicting ${result.autoRejectedCount === 1 ? "request was" : "requests were"} automatically rejected.`
-          : "";
-        setMessage(`Loan approved.${autoNote} This tool is unavailable until it is returned or cancelled.`);
-      } else if (action === "reject") {
-        await reject({ loanId });
-        setMessage("Request rejected. The listing remains available to other neighbors.");
-      } else if (action === "cancel") {
-        const result = await cancel({ loanId });
-        setMessage(loanCompletionMessage("cancel", result.availabilityRestored));
-      } else if (action === "requestReturn") {
-        await requestReturn({ loanId });
-        setMessage(RETURN_REQUESTED_MESSAGE);
-      } else if (action === "confirmReturned") {
-        const result = await confirmReturned({ loanId });
-        setMessage(loanCompletionMessage("return", result.availabilityRestored));
-      } else {
-        const result = await markReturned({ loanId });
-        setMessage(loanCompletionMessage("return", result.availabilityRestored));
-      }
+      const result = await transitionLoan(loanId, action);
+      setMessage(actionSuccessMessage(action, result));
+      await Promise.all([borrowing.reload(), incoming.reload()]);
     } catch (cause) {
       setError(humanError(cause, "Could not update the loan"));
     } finally {
@@ -142,7 +134,7 @@ function LoanWorkspaceInner({ activeTab, onTabChange }: Props) {
         {activeTab === "borrowing" && (
           <LoanList
             role="borrower"
-            loans={borrowing}
+            loans={!profileReady || borrowing.loading ? undefined : borrowing.data ?? []}
             submittingId={submittingId}
             onAction={handleAction}
             emptyMessage="Request a tool from the public shelf; it will appear here with its next step."
@@ -151,7 +143,7 @@ function LoanWorkspaceInner({ activeTab, onTabChange }: Props) {
         {activeTab === "incoming" && (
           <LoanList
             role="lender"
-            loans={incoming}
+            loans={!profileReady || incoming.loading ? undefined : incoming.data ?? []}
             submittingId={submittingId}
             onAction={handleAction}
             emptyMessage="When a neighbor requests one of your tools, you can approve or reject it here."

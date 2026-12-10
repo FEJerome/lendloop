@@ -1,11 +1,20 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "../../convex/_generated/api";
 import { AuthControls } from "@/components/auth-controls";
+import { useSession } from "@/components/supabase-provider";
 import { humanError } from "@/lib/errors";
+import {
+  adminGetSettings,
+  adminListListings,
+  adminListLoans,
+  adminListUsers,
+  adminSetOverdueReminderMode,
+  adminSetTrustedLender,
+  adminSoftDeleteListing,
+} from "@/lib/queries";
+import { useRemoteData } from "@/lib/useRemoteData";
 
 function LoopMark() {
   return (
@@ -31,13 +40,11 @@ function AdminDenied() {
 }
 
 function AdminDashboardInner() {
-  const loans = useQuery(api.admin.listLoans, {});
-  const listings = useQuery(api.admin.listListings, {});
-  const users = useQuery(api.admin.listUsers, {});
-  const settings = useQuery(api.admin.getSettings, {});
-  const softDeleteListing = useMutation(api.admin.softDeleteListing);
-  const setTrustedLender = useMutation(api.admin.setTrustedLender);
-  const setOverdueReminderMode = useMutation(api.admin.setOverdueReminderMode);
+  const { supabase } = useSession();
+  const loans = useRemoteData(() => adminListLoans(supabase), [supabase]);
+  const listings = useRemoteData(() => adminListListings(supabase), [supabase]);
+  const users = useRemoteData(() => adminListUsers(supabase), [supabase]);
+  const settings = useRemoteData(() => adminGetSettings(supabase), [supabase]);
 
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -45,8 +52,8 @@ function AdminDashboardInner() {
   const [mode, setMode] = useState<"daily" | "once">("daily");
 
   useEffect(() => {
-    if (settings) setMode(settings.overdueReminderMode);
-  }, [settings]);
+    if (settings.data) setMode(settings.data.overdueReminderMode);
+  }, [settings.data]);
 
   async function runAction(id: string, action: () => Promise<unknown>, success: string) {
     setPendingId(id);
@@ -55,6 +62,7 @@ function AdminDashboardInner() {
     try {
       await action();
       setMessage(success);
+      await Promise.all([loans.reload(), listings.reload(), users.reload(), settings.reload()]);
     } catch (cause) {
       setError(humanError(cause, "Could not complete the admin action"));
     } finally {
@@ -62,7 +70,7 @@ function AdminDashboardInner() {
     }
   }
 
-  const loading = loans === undefined || listings === undefined || users === undefined || settings === undefined;
+  const loading = loans.loading || listings.loading || users.loading || settings.loading;
 
   return (
     <main className="app-main">
@@ -79,7 +87,7 @@ function AdminDashboardInner() {
         {error && <p className="form-error workspace-message" role="alert">{error}</p>}
         {loading && <p className="loading-note">Loading admin data…</p>}
 
-        {!loading && settings && (
+        {!loading && settings.data && (
           <section className="admin-section" aria-labelledby="admin-settings-title">
             <h2 id="admin-settings-title">Settings</h2>
             <p className="catalog-note">Global overdue reminder policy.</p>
@@ -99,23 +107,23 @@ function AdminDashboardInner() {
               <button
                 className="form-submit"
                 type="button"
-                disabled={pendingId !== null || mode === settings.overdueReminderMode}
+                disabled={pendingId !== null || mode === settings.data.overdueReminderMode}
                 onClick={() =>
-                  runAction("settings", () => setOverdueReminderMode({ mode }), `Overdue reminder policy set to ${mode}.`)}
+                  runAction("settings", () => adminSetOverdueReminderMode(supabase, mode), `Overdue reminder policy set to ${mode}.`)}
               >
                 Save policy
               </button>
             </div>
-            {settings.updatedAt !== undefined && (
-              <p className="catalog-note">Last updated {new Date(settings.updatedAt).toISOString().slice(0, 10)}.</p>
+            {settings.data.updatedAt !== undefined && (
+              <p className="catalog-note">Last updated {new Date(settings.data.updatedAt).toISOString().slice(0, 10)}.</p>
             )}
           </section>
         )}
 
-        {!loading && loans && (
+        {!loading && loans.data && (
           <section className="admin-section" aria-labelledby="admin-loans-title">
             <h2 id="admin-loans-title">Loans</h2>
-            {loans.length === 0 ? (
+            {loans.data.length === 0 ? (
               <p className="loan-empty">No loans yet.</p>
             ) : (
               <table className="admin-table">
@@ -129,8 +137,8 @@ function AdminDashboardInner() {
                   </tr>
                 </thead>
                 <tbody>
-                  {loans.map((loan) => (
-                    <tr key={loan._id}>
+                  {loans.data.map((loan) => (
+                    <tr key={loan.id}>
                       <td>{loan.listingName}</td>
                       <td>{loan.borrowerName}</td>
                       <td>{loan.lenderName}</td>
@@ -144,10 +152,10 @@ function AdminDashboardInner() {
           </section>
         )}
 
-        {!loading && listings && (
+        {!loading && listings.data && (
           <section className="admin-section" aria-labelledby="admin-listings-title">
             <h2 id="admin-listings-title">Listings</h2>
-            {listings.length === 0 ? (
+            {listings.data.length === 0 ? (
               <p className="loan-empty">No listings yet.</p>
             ) : (
               <table className="admin-table">
@@ -161,22 +169,22 @@ function AdminDashboardInner() {
                   </tr>
                 </thead>
                 <tbody>
-                  {listings.map((listing) => (
-                    <tr key={listing._id} data-deleted={listing.deletedAt !== undefined || undefined}>
+                  {listings.data.map((listing) => (
+                    <tr key={listing.id} data-deleted={listing.deletedAt !== null || undefined}>
                       <td>{listing.name}</td>
                       <td>{listing.category}</td>
                       <td>{listing.ownerName}</td>
-                      <td>{listing.deletedAt !== undefined ? "deleted" : listing.status}</td>
+                      <td>{listing.deletedAt !== null ? "deleted" : listing.status}</td>
                       <td>
-                        {listing.deletedAt === undefined ? (
+                        {listing.deletedAt === null ? (
                           <button
                             className="link-action"
                             type="button"
                             disabled={pendingId !== null}
                             onClick={() =>
                               runAction(
-                                listing._id,
-                                () => softDeleteListing({ listingId: listing._id }),
+                                listing.id,
+                                () => adminSoftDeleteListing(supabase, listing.id),
                                 `“${listing.name}” was removed from the public shelf. History and active loans are retained.`,
                               )}
                           >
@@ -194,10 +202,10 @@ function AdminDashboardInner() {
           </section>
         )}
 
-        {!loading && users && (
+        {!loading && users.data && (
           <section className="admin-section" aria-labelledby="admin-users-title">
             <h2 id="admin-users-title">Users</h2>
-            {users.length === 0 ? (
+            {users.data.length === 0 ? (
               <p className="loan-empty">No users yet.</p>
             ) : (
               <table className="admin-table">
@@ -209,8 +217,8 @@ function AdminDashboardInner() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((user) => (
-                    <tr key={user._id}>
+                  {users.data.map((user) => (
+                    <tr key={user.id}>
                       <td>{user.displayName}</td>
                       <td>{user.role}</td>
                       <td>
@@ -221,8 +229,8 @@ function AdminDashboardInner() {
                           aria-pressed={user.trustedLender}
                           onClick={() =>
                             runAction(
-                              user._id,
-                              () => setTrustedLender({ userId: user._id, trusted: !user.trustedLender }),
+                              user.id,
+                              () => adminSetTrustedLender(supabase, user.id, !user.trustedLender),
                               user.trustedLender
                                 ? `${user.displayName} is no longer a trusted lender.`
                                 : `${user.displayName} is now a trusted lender.`,
@@ -244,7 +252,7 @@ function AdminDashboardInner() {
 }
 
 export function AdminDashboard() {
-  const currentUser = useQuery(api.users.current, {});
+  const { status, profile } = useSession();
 
   return (
     <>
@@ -257,11 +265,11 @@ export function AdminDashboard() {
       </header>
 
       <div className="app-frame">
-        {currentUser === undefined ? (
+        {status === "loading" || (status === "signed-in" && profile === undefined) ? (
           <main className="app-main">
             <p className="loading-note">Checking access…</p>
           </main>
-        ) : currentUser?.role === "admin" ? (
+        ) : profile?.role === "admin" ? (
           <AdminDashboardInner />
         ) : (
           <AdminDenied />

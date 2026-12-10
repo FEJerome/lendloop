@@ -1,83 +1,66 @@
-import type { NextFetchEvent } from "next/server";
-import { NextRequest, NextResponse } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { clerkMiddlewareMock } = vi.hoisted(() => ({
-  clerkMiddlewareMock: vi.fn(),
+const { createServerClientMock, getUserMock } = vi.hoisted(() => ({
+  createServerClientMock: vi.fn(),
+  getUserMock: vi.fn(async () => ({ data: { user: null }, error: null })),
 }));
 
-vi.mock("@clerk/nextjs/server", () => ({
-  clerkMiddleware: clerkMiddlewareMock,
+vi.mock("@supabase/ssr", () => ({
+  createServerClient: createServerClientMock,
 }));
 
-import middleware from "../../src/middleware";
+import { updateSession } from "../../src/lib/supabase/middleware";
 
-const event = {} as NextFetchEvent;
-
-function request(headers: Record<string, string> = {}) {
-  return new NextRequest("http://localhost:3000/?category=Garden", { headers });
+function requestWithCookies(cookies: Record<string, string> = {}) {
+  const request = new NextRequest("http://localhost:3000/?category=Garden");
+  for (const [name, value] of Object.entries(cookies)) {
+    request.cookies.set(name, value);
+  }
+  return request;
 }
 
-function respondWith(response: NextResponse | null) {
-  clerkMiddlewareMock.mockReturnValue(async () => response);
-}
-
-describe("BASE-MW Clerk same-URL rewrite continuation", () => {
+describe("BASE-MW Supabase session refresh plumbing", () => {
   beforeEach(() => {
-    clerkMiddlewareMock.mockReset();
-  });
-
-  it("BASE-MW-01/02 converts a same-URL rewrite and forwards overridden request headers", async () => {
-    const response = NextResponse.next({
-      headers: {
-        "x-middleware-rewrite": "http://localhost:3000/?category=Garden",
-        "x-middleware-override-headers": "x-clerk-auth, x-remove",
-        "x-middleware-request-x-clerk-auth": "verified-test-identity",
-        "x-test-response": "preserved",
-      },
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+    createServerClientMock.mockReset();
+    getUserMock.mockClear();
+    createServerClientMock.mockImplementation((_url: string, _key: string, options: unknown) => {
+      (createServerClientMock as unknown as { lastOptions: unknown }).lastOptions = options;
+      return { auth: { getUser: getUserMock } };
     });
-    respondWith(response);
-
-    const result = await middleware(request({
-      "x-clerk-auth": "stale",
-      "x-remove": "must-be-removed",
-    }), event);
-
-    expect(result.headers.get("x-middleware-rewrite"), "Same-URL rewrite header was not removed").toBeNull();
-    expect(result.headers.get("x-middleware-request-x-clerk-auth")).toBe("verified-test-identity");
-    expect(result.headers.get("x-middleware-request-x-remove")).toBeNull();
-    expect(result.headers.get("x-test-response")).toBe("preserved");
-    expect(result.headers.get("x-middleware-override-headers")).toContain("x-clerk-auth");
   });
 
-  it("BASE-MW-03 preserves a different-URL rewrite untouched", async () => {
-    const response = NextResponse.next({
-      headers: { "x-middleware-rewrite": "http://localhost:3000/other" },
-    });
-    respondWith(response);
-
-    const result = await middleware(request(), event);
-
-    expect(result).toBe(response);
-    expect(result.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/other");
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
-  it("BASE-MW-03 preserves a non-200 same-URL response untouched", async () => {
-    const response = new NextResponse(null, {
-      status: 307,
-      headers: { "x-middleware-rewrite": "http://localhost:3000/?category=Garden" },
-    });
-    respondWith(response);
+  it("BASE-MW-01 refreshes the session on every request and returns a continuation", async () => {
+    const response = await updateSession(requestWithCookies({ "sb-access": "token" }));
 
-    expect(await middleware(request(), event)).toBe(response);
+    expect(getUserMock, "Middleware must touch auth so the session is refreshed").toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(200);
+    const options = (createServerClientMock as unknown as { lastOptions: { cookies: { getAll(): unknown } } }).lastOptions;
+    expect(options.cookies.getAll()).toEqual([{ name: "sb-access", value: "token" }]);
   });
 
-  it("BASE-MW-04 falls back to a normal continuation when Clerk returns no response", async () => {
-    respondWith(null);
+  it("BASE-MW-02 forwards refreshed cookies to both the request and the response", async () => {
+    const request = requestWithCookies({ "sb-access": "stale" });
+    const responsePromise = updateSession(request);
+    const options = (createServerClientMock as unknown as {
+      lastOptions: { cookies: { setAll(cookies: { name: string; value: string; options?: Record<string, unknown> }[]): void } };
+    }).lastOptions;
 
-    const result = await middleware(request(), event);
+    options.cookies.setAll([{ name: "sb-access", value: "fresh", options: { path: "/" } }]);
 
-    expect(result.status).toBe(200);
-    expect(result.headers.get("x-middleware-rewrite")).toBeNull();
+    const response = await responsePromise;
+    expect(request.cookies.get("sb-access")?.value, "Downstream server code must see the refreshed cookie").toBe("fresh");
+    expect(response.cookies.get("sb-access")?.value, "The browser must receive the refreshed cookie").toBe("fresh");
+  });
+
+  it("BASE-MW-03 fails loudly when Supabase env is missing", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    await expect(updateSession(requestWithCookies())).rejects.toThrow("NEXT_PUBLIC_SUPABASE_URL");
   });
 });

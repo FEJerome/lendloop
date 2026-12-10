@@ -167,6 +167,13 @@ a:focus-visible {
 .auth-controls {
   display: flex;
   align-items: center;
+  gap: 10px;
+}
+
+.auth-user-chip {
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .sign-in-button {

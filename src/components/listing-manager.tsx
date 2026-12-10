@@ -1,13 +1,14 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { api } from "../../convex/_generated/api";
 import { categories, conditionLabels, type ToolCategory, type ToolCondition } from "@/data/categories";
 import { humanError } from "@/lib/errors";
+import { createListing, listMyListings } from "@/lib/queries";
+import { useRemoteData } from "@/lib/useRemoteData";
+import { useSession } from "@/components/supabase-provider";
 
 export function ListingManager({ profileReady }: { profileReady: boolean }) {
-  const createListing = useMutation(api.listings.create);
+  const { supabase } = useSession();
   const [name, setName] = useState("");
   const [category, setCategory] = useState<ToolCategory>("DIY & repair");
   const [condition, setCondition] = useState<ToolCondition>("good");
@@ -15,7 +16,10 @@ export function ListingManager({ profileReady }: { profileReady: boolean }) {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const listings = useQuery(api.listings.listMine, profileReady ? {} : "skip");
+  const listings = useRemoteData(
+    () => (profileReady ? listMyListings(supabase) : Promise.resolve(undefined)),
+    [supabase, profileReady],
+  );
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,11 +38,12 @@ export function ListingManager({ profileReady }: { profileReady: boolean }) {
 
     setSubmitting(true);
     try {
-      await createListing({ name, category, condition, description });
+      await createListing(supabase, { name, category, condition, description });
       setName("");
       setDescription("");
       setCondition("good");
       setMessage("Listing published. It is now visible on the public shelf and in My listings below.");
+      await listings.reload();
     } catch (cause) {
       setError(humanError(cause, "Could not create the listing"));
     } finally {
@@ -81,16 +86,16 @@ export function ListingManager({ profileReady }: { profileReady: boolean }) {
 
       <div className="my-listings-list">
         <h3>On your shelf</h3>
-        {listings === undefined ? (
+        {!profileReady || listings.loading ? (
           <p>Loading your listings…</p>
-        ) : listings.length === 0 ? (
+        ) : (listings.data ?? []).length === 0 ? (
           <p>Nothing listed yet. Your first published tool will appear here.</p>
         ) : (
           <ul>
-            {listings.map((listing) => (
-              <li key={listing._id}>
+            {(listings.data ?? []).map((listing) => (
+              <li key={listing.id}>
                 <strong>{listing.name}</strong>
-                <span>{listing.category} · {conditionLabels[listing.condition]} · {listing.deletedAt !== undefined ? "Deleted" : listing.status}</span>
+                <span>{listing.category} · {conditionLabels[listing.condition]} · {listing.deletedAt !== null ? "Deleted" : listing.status}</span>
               </li>
             ))}
           </ul>

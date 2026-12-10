@@ -1,3 +1,10 @@
+// Pure loan-date and conflict logic for the Supabase/Next.js implementation.
+// Verbatim port of the Convex slice's convex/lib/loanDates.ts: the same rules
+// (UTC date-only values, one-year start ceiling, 90-day span ceiling, handoff
+// windows, same-single-day conflicts) apply in the browser form, and the
+// PostgreSQL RPCs re-validate the same rules server-side. Frontend validation
+// is guidance, never the enforcement boundary.
+
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export function todayUtc(now = new Date()): string {
@@ -60,14 +67,14 @@ export function loanRangesConflict(a: LoanDateRange, b: LoanDateRange): boolean 
 }
 
 export type ConflictLoan = LoanDateRange & {
-  _id: string;
+  id: string;
   listingId: string;
   status: string;
 };
 
 /** Other pending requests for the SAME listing that conflict with the target window. */
 export function findConflictingRequests<T extends ConflictLoan>(loans: T[], target: T): T[] {
-  return loans.filter((other) => other._id !== target._id
+  return loans.filter((other) => other.id !== target.id
     && other.listingId === target.listingId
     && other.status === "requested"
     && loanRangesConflict(target, other));

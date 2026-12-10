@@ -1,14 +1,14 @@
 "use client";
 
-import { Show } from "@clerk/nextjs";
-import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "../../convex/_generated/api";
 import { AuthControls } from "@/components/auth-controls";
 import { LoanWorkspace, type WorkshopTab } from "@/components/loan-workspace";
 import { ToolCatalog } from "@/components/tool-catalog";
 import { ToolIcon } from "@/components/tool-icon";
+import { useSession } from "@/components/supabase-provider";
+import { listIncomingRequests } from "@/lib/queries";
+import { useRemoteData } from "@/lib/useRemoteData";
 import { SHOW_MY_REQUESTS_EVENT } from "@/lib/workshop-events";
 
 type View = "browse" | "workshop";
@@ -22,19 +22,15 @@ function LoopMark() {
   );
 }
 
+/** Actionable items for the lender: new requests AND returns awaiting confirmation. */
 function usePendingReviewCount() {
-  const currentUser = useQuery(api.users.current, {});
-  const incoming = useQuery(api.loans.listIncoming, currentUser ? {} : "skip");
-  // Actionable items for the lender: new requests AND returns awaiting confirmation.
-  return incoming?.filter((loan) => loan.status === "requested" || loan.status === "returnRequested").length ?? 0;
-}
-
-function EnsureProfile() {
-  const ensureUser = useMutation(api.users.ensure);
-  useEffect(() => {
-    ensureUser().catch(() => {});
-  }, [ensureUser]);
-  return null;
+  const { supabase, status } = useSession();
+  const signedIn = status === "signed-in";
+  const { data } = useRemoteData(
+    () => (signedIn ? listIncomingRequests(supabase) : Promise.resolve([])),
+    [supabase, signedIn],
+  );
+  return data?.filter((loan) => loan.status === "requested" || loan.status === "returnRequested").length ?? 0;
 }
 
 function GlobalPendingReview({ onReview }: { onReview: () => void }) {
@@ -60,8 +56,8 @@ function NavPendingBadge() {
 }
 
 function AdminNavLink() {
-  const currentUser = useQuery(api.users.current, {});
-  if (currentUser?.role !== "admin") return null;
+  const { profile } = useSession();
+  if (profile?.role !== "admin") return null;
   return (
     <Link className="nav-item" href="/admin">
       Admin
@@ -110,8 +106,10 @@ function BrowseView() {
 }
 
 export function AppShell() {
+  const { status } = useSession();
   const [view, setView] = useState<View>("browse");
   const [workshopTab, setWorkshopTab] = useState<WorkshopTab>("listings");
+  const signedIn = status === "signed-in";
 
   useEffect(() => {
     const showWorkshop = () => {
@@ -126,11 +124,13 @@ export function AppShell() {
     window.scrollTo({ top: 0 });
   }, [view]);
 
+  // Signing out while in the workshop view drops back to the public shelf.
+  useEffect(() => {
+    if (!signedIn && view === "workshop") setView("browse");
+  }, [signedIn, view]);
+
   return (
     <>
-      <Show when="signed-in">
-        <EnsureProfile />
-      </Show>
       <header className="site-header">
         <Link className="brand" href="/" aria-label="LendLoop home">
           <LoopMark />
@@ -149,31 +149,33 @@ export function AppShell() {
           >
             Browse tools
           </button>
-          <Show when="signed-in">
-            <button
-              type="button"
-              className="nav-item"
-              aria-current={view === "workshop" ? "page" : undefined}
-              onClick={() => setView("workshop")}
-            >
-              My workshop
-              <NavPendingBadge />
-            </button>
-            <AdminNavLink />
-          </Show>
+          {signedIn && (
+            <>
+              <button
+                type="button"
+                className="nav-item"
+                aria-current={view === "workshop" ? "page" : undefined}
+                onClick={() => setView("workshop")}
+              >
+                My workshop
+                <NavPendingBadge />
+              </button>
+              <AdminNavLink />
+            </>
+          )}
         </nav>
 
         <main className="app-main">
           {view === "browse" ? (
             <>
-              <Show when="signed-in">
+              {signedIn && (
                 <GlobalPendingReview
                   onReview={() => {
                     setWorkshopTab("incoming");
                     setView("workshop");
                   }}
                 />
-              </Show>
+              )}
               <BrowseView />
             </>
           ) : (

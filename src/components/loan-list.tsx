@@ -1,44 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import type { Doc } from "../../convex/_generated/dataModel";
-import { findConflictingRequests } from "../../convex/lib/loanDates";
+import { findConflictingRequests, type ConflictLoan } from "@/lib/loan-dates";
+import type { LoanView } from "@/lib/loanViews";
+import type { LoanAction } from "@/lib/server/loanMutations";
 
-export type LoanView = Pick<
-  Doc<"loans">,
-  "_id" | "listingId" | "startDate" | "endDate" | "status"
-> & {
-  listing: {
-    _id: Doc<"listings">["_id"];
-    name: string;
-    category: string;
-    condition: "new" | "like_new" | "good" | "well_used";
-    description: string;
-    status: "available" | "unavailable";
-  } | null;
-  counterpartyName: string;
-};
-
-export type LoanAction =
-  | "approve"
-  | "reject"
-  | "cancel"
-  | "requestReturn"
-  | "markReturned"
-  | "confirmReturned";
-
-type Props = {
-  role: "borrower" | "lender";
-  loans: LoanView[] | undefined;
-  emptyMessage: string;
-  submittingId: string | null;
-  onAction: (action: LoanAction, loanId: Doc<"loans">["_id"]) => void;
-};
+export type { LoanView, LoanAction };
 
 const PAGE_SIZE = 5;
-const activeStatuses = new Set<Doc<"loans">["status"]>(["requested", "approved", "returnRequested"]);
+const activeStatuses = new Set<LoanView["status"]>(["requested", "approved", "returnRequested"]);
 
-const statusLabels: Record<Doc<"loans">["status"], string> = {
+const statusLabels: Record<LoanView["status"], string> = {
   requested: "Requested",
   approved: "Approved",
   returnRequested: "Return pending",
@@ -47,9 +19,17 @@ const statusLabels: Record<Doc<"loans">["status"], string> = {
   returned: "Returned",
 };
 
-function statusClass(status: Doc<"loans">["status"]): string {
+function statusClass(status: LoanView["status"]): string {
   return `status-${status === "returnRequested" ? "return-requested" : status}`;
 }
+
+type Props = {
+  role: "borrower" | "lender";
+  loans: LoanView[] | undefined;
+  emptyMessage: string;
+  submittingId: string | null;
+  onAction: (action: LoanAction, loanId: string) => void;
+};
 
 type RowProps = {
   loan: LoanView;
@@ -60,10 +40,10 @@ type RowProps = {
 };
 
 function LoanRow({ loan, role, submittingId, onAction, conflictCount }: RowProps) {
-  const disabled = submittingId === loan._id;
+  const disabled = submittingId === loan.id;
   const listingUnavailable = loan.listing?.status === "unavailable";
   return (
-    <article className="loan-row" data-loan-id={loan._id} data-loan-status={loan.status}>
+    <article className="loan-row" data-loan-id={loan.id} data-loan-status={loan.status}>
       <div className="loan-main">
         <div className="loan-title-line">
           <h3>{loan.listing?.name ?? "Listing unavailable"}</h3>
@@ -86,38 +66,42 @@ function LoanRow({ loan, role, submittingId, onAction, conflictCount }: RowProps
       <div className="loan-actions" aria-label={`Actions for ${loan.listing?.name ?? "loan"}`}>
         {loan.status === "requested" && role === "lender" && (
           <>
-            <button className="primary-action" type="button" disabled={disabled || listingUnavailable} onClick={() => onAction("approve", loan._id)}>Approve</button>
-            <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("reject", loan._id)}>Reject</button>
+            <button className="primary-action" type="button" disabled={disabled || listingUnavailable} onClick={() => onAction("approve", loan.id)}>Approve</button>
+            <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("reject", loan.id)}>Reject</button>
           </>
         )}
         {loan.status === "requested" && role === "borrower" && (
-          <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan._id)}>Cancel request</button>
+          <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan.id)}>Cancel request</button>
         )}
         {loan.status === "approved" && role === "borrower" && (
           <>
-            <button className="primary-action" type="button" disabled={disabled} onClick={() => onAction("requestReturn", loan._id)}>Request return</button>
-            <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan._id)}>Cancel loan</button>
+            <button className="primary-action" type="button" disabled={disabled} onClick={() => onAction("requestReturn", loan.id)}>Request return</button>
+            <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan.id)}>Cancel loan</button>
           </>
         )}
         {loan.status === "approved" && role === "lender" && (
           <>
-            <button className="primary-action" type="button" disabled={disabled} onClick={() => onAction("markReturned", loan._id)}>Mark returned</button>
-            <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan._id)}>Cancel loan</button>
+            <button className="primary-action" type="button" disabled={disabled} onClick={() => onAction("markReturned", loan.id)}>Mark returned</button>
+            <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan.id)}>Cancel loan</button>
           </>
         )}
         {loan.status === "returnRequested" && role === "lender" && (
           <>
-            <button className="primary-action" type="button" disabled={disabled} onClick={() => onAction("confirmReturned", loan._id)}>Confirm return</button>
-            <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan._id)}>Cancel loan</button>
+            <button className="primary-action" type="button" disabled={disabled} onClick={() => onAction("confirmReturned", loan.id)}>Confirm return</button>
+            <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan.id)}>Cancel loan</button>
           </>
         )}
         {loan.status === "returnRequested" && role === "borrower" && (
-          <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan._id)}>Cancel loan</button>
+          <button className="secondary-action" type="button" disabled={disabled} onClick={() => onAction("cancel", loan.id)}>Cancel loan</button>
         )}
         {disabled && <span className="loading-note">Updating…</span>}
       </div>
     </article>
   );
+}
+
+function toConflictLoan(loan: LoanView): ConflictLoan {
+  return { id: loan.id, listingId: loan.listingId, status: loan.status, startDate: loan.startDate, endDate: loan.endDate };
 }
 
 export function LoanList({ role, loans, emptyMessage, submittingId, onAction }: Props) {
@@ -135,13 +119,13 @@ export function LoanList({ role, loans, emptyMessage, submittingId, onAction }: 
     );
   }
 
-  // Server queries use the creation-time index order (newest first); filtering preserves it.
+  // RPCs return creation-time order (newest first); filtering preserves it.
   const active = loans.filter((loan) => activeStatuses.has(loan.status));
   const history = loans.filter((loan) => !activeStatuses.has(loan.status));
   const shownActive = active.slice(0, activeLimit);
   const shownHistory = history.slice(0, historyLimit);
   const conflictsFor = (loan: LoanView) => role === "lender" && loan.status === "requested"
-    ? findConflictingRequests(loans, loan).length
+    ? findConflictingRequests(loans.map(toConflictLoan), toConflictLoan(loan)).length
     : 0;
 
   return (
@@ -158,7 +142,7 @@ export function LoanList({ role, loans, emptyMessage, submittingId, onAction }: 
             <p className="loan-group-count">Showing {shownActive.length} of {active.length}</p>
             <div className="loan-group-rows">
               {shownActive.map((loan) => (
-                <LoanRow key={loan._id} loan={loan} role={role} submittingId={submittingId} onAction={onAction} conflictCount={conflictsFor(loan)} />
+                <LoanRow key={loan.id} loan={loan} role={role} submittingId={submittingId} onAction={onAction} conflictCount={conflictsFor(loan)} />
               ))}
             </div>
             {shownActive.length < active.length && (
@@ -189,7 +173,7 @@ export function LoanList({ role, loans, emptyMessage, submittingId, onAction }: 
               <p className="loan-group-count">Showing {shownHistory.length} of {history.length}</p>
               <div className="loan-group-rows">
                 {shownHistory.map((loan) => (
-                  <LoanRow key={loan._id} loan={loan} role={role} submittingId={submittingId} onAction={onAction} conflictCount={0} />
+                  <LoanRow key={loan.id} loan={loan} role={role} submittingId={submittingId} onAction={onAction} conflictCount={0} />
                 ))}
               </div>
               {shownHistory.length < history.length && (

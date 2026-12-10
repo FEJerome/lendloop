@@ -2,7 +2,7 @@
 
 > Final public version (2026-12-07). Claims are reconciled with the verification record (`docs/verification.md`) and the preserved evidence under `test-results/` and `docs/evidence/`.
 
-## Current stage
+## Current stage — original Clerk/Convex delivery on `main`
 
 LendLoop was built by a human owner orchestrating AI sessions, with every increment passing deterministic verification and independent re-review before delivery. **All eight Definition-of-Done items have evidence**: 83 contract tests, 27 mutation-red probes, 28/28 real two-user A/B assertions, real cloud admin acceptance, real-backend date-ceiling rejections, and a fully verified live n8n automation loop. The repository is public, and a bilingual interactive demo (browser-only preset data) is embedded in the owner's bilingual blog.
 

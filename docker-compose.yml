@@ -1,6 +1,8 @@
 # Self-hosted n8n for LendLoop automation (request notifications + overdue reminders).
 # Secrets come only from the environment (.env.local or shell); never hardcode them.
-# Required env: LENDLOOP_AUTOMATION_HMAC_SECRET, NEXT_PUBLIC_CONVEX_SITE_URL.
+# Required env: LENDLOOP_AUTOMATION_HMAC_SECRET.
+# LENDLOOP_APP_BASE_URL defaults to the local Next.js server via the Docker host
+# gateway; override it only for another loopback-reachable deployment.
 services:
   n8n:
     image: docker.n8n.io/n8nio/n8n:1.74.3
@@ -14,7 +16,11 @@ services:
       # The HMAC verify/sign Code nodes use the Node builtin crypto module only.
       - NODE_FUNCTION_ALLOW_BUILTIN=crypto
       - LENDLOOP_AUTOMATION_HMAC_SECRET=${LENDLOOP_AUTOMATION_HMAC_SECRET}
-      - CONVEX_SITE_URL=${NEXT_PUBLIC_CONVEX_SITE_URL}
+      # n8n (in Docker) calls the Next.js server on the host; HMAC-signed.
+      - LENDLOOP_APP_BASE_URL=${LENDLOOP_APP_BASE_URL:-http://host.docker.internal:3000}
+    extra_hosts:
+      # Built into Docker Desktop; required on Linux engines.
+      - "host.docker.internal:host-gateway"
     volumes:
       - n8n_data:/home/node/.n8n
       - ./automation-log:/automation-log

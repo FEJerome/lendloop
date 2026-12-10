@@ -18,7 +18,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Verify the Convex HMAC signature over the canonical notification body.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst headers = $json.headers || {};\nconst ts = String(headers['x-lendloop-timestamp'] || '');\nconst sig = String(headers['x-lendloop-signature'] || '').toLowerCase();\nconst body = $json.body || {};\n// Canonical form: fixed key order, mirrors convex/notifications.ts.\nconst rawBody = JSON.stringify({\n  eventId: body.eventId,\n  loanId: body.loanId,\n  type: body.type,\n  listingName: body.listingName,\n  recipientDisplayName: body.recipientDisplayName,\n  message: body.message,\n});\nconst now = Math.floor(Date.now() / 1000);\nlet reason = '';\nif (!/^\\d+$/.test(ts)) {\n  reason = 'missing-timestamp';\n} else if (Math.abs(now - Number(ts)) > 300) {\n  reason = 'stale-timestamp';\n} else {\n  const expected = crypto.createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest('hex');\n  const a = Buffer.from(expected);\n  const b = Buffer.from(sig);\n  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) reason = 'invalid-signature';\n}\nreturn [{ json: { ok: reason === '', reason, eventId: body.eventId, loanId: body.loanId, type: body.type, listingName: body.listingName, message: body.message } }];"
+        "jsCode": "// Verify the application's HMAC signature over the canonical notification body.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst headers = $json.headers || {};\nconst ts = String(headers['x-lendloop-timestamp'] || '');\nconst sig = String(headers['x-lendloop-signature'] || '').toLowerCase();\nconst body = $json.body || {};\n// Canonical form: fixed key order, mirrors src/lib/automation/notificationPayload.ts.\nconst rawBody = JSON.stringify({\n  eventId: body.eventId,\n  loanId: body.loanId,\n  type: body.type,\n  listingName: body.listingName,\n  recipientDisplayName: body.recipientDisplayName,\n  message: body.message,\n});\nconst now = Math.floor(Date.now() / 1000);\nlet reason = '';\nif (!/^\\d+$/.test(ts)) {\n  reason = 'missing-timestamp';\n} else if (Math.abs(now - Number(ts)) > 300) {\n  reason = 'stale-timestamp';\n} else {\n  const expected = crypto.createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest('hex');\n  const a = Buffer.from(expected);\n  const b = Buffer.from(sig);\n  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) reason = 'invalid-signature';\n}\nreturn [{ json: { ok: reason === '', reason, fromWebhook: true, eventId: body.eventId, loanId: body.loanId, type: body.type, listingName: body.listingName, message: body.message } }];"
       },
       "id": "verify-signature",
       "name": "Verify signature",
@@ -75,7 +75,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// One mock log line plus the signed receipt for Convex.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ eventId: $json.eventId, loanId: $json.loanId, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nconst logLine = `${new Date().toISOString()} notify event=${$json.eventId} type=${$json.type} listing=${JSON.stringify($json.listingName)} message=${JSON.stringify($json.message)}\\n`;\nreturn [{ json: {\n  eventId: $json.eventId,\n  logLine,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n}, binary: {\n  logLine: { data: Buffer.from(logLine, 'utf8').toString('base64'), mimeType: 'text/plain', fileName: 'notifications.log' },\n} }];"
+        "jsCode": "// One mock log line plus the signed receipt for the application.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ eventId: $json.eventId, loanId: $json.loanId, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nconst logLine = `${new Date().toISOString()} notify event=${$json.eventId} type=${$json.type} listing=${JSON.stringify($json.listingName)} message=${JSON.stringify($json.message)}\\n`;\nreturn [{ json: {\n  eventId: $json.eventId,\n  fromWebhook: $json.fromWebhook === true,\n  logLine,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n}, binary: {\n  logLine: { data: Buffer.from(logLine, 'utf8').toString('base64'), mimeType: 'text/plain', fileName: 'notifications.log' },\n} }];"
       },
       "id": "sign-receipt",
       "name": "Sign receipt",
@@ -95,7 +95,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $env.CONVEX_SITE_URL + '/automation/notification-receipt?eventId=' + encodeURIComponent($json.eventId) }}",
+        "url": "={{ $env.LENDLOOP_APP_BASE_URL + '/api/automation/notification-receipt?eventId=' + encodeURIComponent($json.eventId) }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -149,7 +149,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CONVEX_SITE_URL }}/automation/notification-receipt",
+        "url": "={{ $env.LENDLOOP_APP_BASE_URL }}/api/automation/notification-receipt",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -175,6 +175,28 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "from-webhook",
+              "leftValue": "={{ $('Sign receipt').item.json.fromWebhook }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "is-webhook-if",
+      "name": "Webhook caller?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2200, 0]
+    },
+    {
+      "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ ok: true }) }}",
         "options": {}
@@ -183,7 +205,62 @@
       "name": "Respond 200",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
-      "position": [2200, 0]
+      "position": [2420, -80]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            { "field": "minutes", "minutesInterval": 10 }
+          ]
+        }
+      },
+      "id": "schedule-pending-sweep",
+      "name": "Pending sweep 10min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign the empty-body GET exactly as src/lib/automation/hmac.ts expects.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.`).digest('hex');\nreturn [{ json: { timestamp: String(now), signature } }];"
+      },
+      "id": "sign-pending",
+      "name": "Sign pending request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 400]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.LENDLOOP_APP_BASE_URL }}/api/automation/pending-notifications?limit=50",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "get-pending",
+      "name": "Get pending notifications",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 400],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per pending canonical payload; empty list means no work.\n// The server already excludes events younger than ten minutes.\nconst list = Array.isArray($json.notifications) ? $json.notifications : [];\nreturn list.map((notification) => ({ json: notification }));"
+      },
+      "id": "split-pending",
+      "name": "Split pending list",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 400]
     }
   ],
   "connections": {
@@ -195,6 +272,10 @@
         [{ "node": "Reject 401", "type": "main", "index": 0 }]
       ]
     },
+    "Pending sweep 10min": { "main": [[{ "node": "Sign pending request", "type": "main", "index": 0 }]] },
+    "Sign pending request": { "main": [[{ "node": "Get pending notifications", "type": "main", "index": 0 }]] },
+    "Get pending notifications": { "main": [[{ "node": "Split pending list", "type": "main", "index": 0 }]] },
+    "Split pending list": { "main": [[{ "node": "Sign receipt", "type": "main", "index": 0 }]] },
     "Sign receipt": { "main": [[{ "node": "Sign receipt lookup", "type": "main", "index": 0 }]] },
     "Sign receipt lookup": { "main": [[{ "node": "Get notification receipt state", "type": "main", "index": 0 }]] },
     "Get notification receipt state": { "main": [[{ "node": "Merge receipt lookup", "type": "main", "index": 0 }]] },
@@ -206,7 +287,13 @@
       ]
     },
     "Mock notification log": { "main": [[{ "node": "Post notification receipt", "type": "main", "index": 0 }]] },
-    "Post notification receipt": { "main": [[{ "node": "Respond 200", "type": "main", "index": 0 }]] }
+    "Post notification receipt": { "main": [[{ "node": "Webhook caller?", "type": "main", "index": 0 }]] },
+    "Webhook caller?": {
+      "main": [
+        [{ "node": "Respond 200", "type": "main", "index": 0 }],
+        []
+      ]
+    }
   },
   "settings": {
     "executionOrder": "v1",

@@ -18,7 +18,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Sign the empty-body GET exactly as convex/lib/automationHmac.ts expects.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.`).digest('hex');\nreturn [{ json: { timestamp: String(now), signature } }];"
+        "jsCode": "// Sign the empty-body GET exactly as src/lib/automation/hmac.ts expects.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.`).digest('hex');\nreturn [{ json: { timestamp: String(now), signature } }];"
       },
       "id": "sign-digest",
       "name": "Sign digest request",
@@ -28,7 +28,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $env.CONVEX_SITE_URL }}/automation/overdue",
+        "url": "={{ $env.LENDLOOP_APP_BASE_URL }}/api/automation/overdue",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -49,7 +49,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Policy filter: mirrors convex/lib/automationPolicy.ts (keep in sync).\nconst digest = $json;\nconst mode = digest.mode || 'daily';\nconst now = Date.now();\nconst utcToday = new Date(now).toISOString().slice(0, 10);\nconst sameUtcDay = (a, b) => new Date(a).toISOString().slice(0, 10) === new Date(b).toISOString().slice(0, 10);\nconst shouldSend = (lastReminderAt) => {\n  if (lastReminderAt === undefined || lastReminderAt === null) return true;\n  if (mode === 'once') return false;\n  return !sameUtcDay(lastReminderAt, now);\n};\nconst items = (digest.overdue || []).filter((loan) => shouldSend(loan.lastReminderAt));\nreturn items.map((loan) => ({ json: {\n  loanId: loan.loanId,\n  utcDate: utcToday,\n  listingName: loan.listingName,\n  borrowerDisplayName: loan.borrowerDisplayName,\n  endDate: loan.endDate,\n  mode,\n} }));"
+        "jsCode": "// Policy filter: mirrors the daily/once reminder policy (see docs/automation-supabase.md).\nconst digest = $json;\nconst mode = digest.mode || 'daily';\nconst now = Date.now();\nconst utcToday = new Date(now).toISOString().slice(0, 10);\nconst sameUtcDay = (a, b) => new Date(a).toISOString().slice(0, 10) === new Date(b).toISOString().slice(0, 10);\nconst shouldSend = (lastReminderAt) => {\n  if (lastReminderAt === undefined || lastReminderAt === null) return true;\n  if (mode === 'once') return false;\n  return !sameUtcDay(lastReminderAt, now);\n};\nconst items = (digest.overdue || []).filter((loan) => shouldSend(loan.lastReminderAt));\nreturn items.map((loan) => ({ json: {\n  loanId: loan.loanId,\n  utcDate: utcToday,\n  listingName: loan.listingName,\n  borrowerDisplayName: loan.borrowerDisplayName,\n  endDate: loan.endDate,\n  mode,\n} }));"
       },
       "id": "policy-filter",
       "name": "Policy filter (daily/once)",
@@ -83,7 +83,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CONVEX_SITE_URL }}/automation/reminder-receipt",
+        "url": "={{ $env.LENDLOOP_APP_BASE_URL }}/api/automation/reminder-receipt",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [

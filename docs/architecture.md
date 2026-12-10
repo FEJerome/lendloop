@@ -1,108 +1,158 @@
-# Planned Architecture
+# Supabase/PostgreSQL Architecture
 
-> Status: Next.js 15.5.29 and Clerk Core 3 authenticate real development users. The schema and `users.ensure/current`, `listings.listPublic/listMine/create`, and `loans.*` functions are deployed to the development deployment; loans include immutable lender snapshots, participant-scoped views, atomic listing allocation and audit events, and UTC date validation with the F1 ceilings (start ≤ today+365d, span ≤ 90d — backend push pending control-plane access). F4 return-pending loans count toward the lender's actionable badge. **Admin is implemented** (`convex/admin.ts`: listLoans/listListings/listUsers/softDeleteListing/setTrustedLender/getSettings/setOverdueReminderMode, all behind `requireAdmin`; `/admin` UI) with deterministic contract and mutation-red coverage; its real cloud walkthrough (including the `Valid Name` soft-delete acceptance) is pending Convex control-plane access. Tunnels and n8n automation remain unimplemented; their contract is `docs/features/automation-contract-draft.md`. Update this document to match actual implementation; do not turn planned behavior into a verification claim.
+> Current architecture for the `supabase-postgres` branch. The original Clerk/Convex architecture remains in the `main` branch history. Runtime verification is recorded in `docs/verification.md`; design statements here are not substitutes for test evidence.
 
 ## 1. System shape
 
 ```text
-Browser / Next.js
+Browser / Next.js client components
       |
-      | Clerk authentication
+      | Supabase Auth session + publishable key
+      |
+      |-- ordinary reads and listing/profile/admin RPCs
       v
-Clerk ----- signed user identity -----+
-                                      |
-Browser / Next.js --------------------+
-      |                               |
-      | Convex queries / mutations    | JWT verification
-      v                               v
-Convex functions and data <----- Clerk public-key verification
+Supabase Auth + PostgreSQL
       |
-      | signed action request through a tunnel
+      | user-scoped RPC through Next.js mutation route handlers
+      | (loan mutations only)
       v
-Local n8n (Docker)
+Transactional PostgreSQL functions
       |
-      +--> mock notification log
+      | committed notification payload
+      v
+Next.js notification dispatch
       |
-      +--> scheduled overdue workflow
+      | HMAC-SHA256 over loopback
+      v
+Self-hosted n8n (Docker)
+      |
+      +--> mock notification/reminder logs
+      |
+      +--> pending-notification recovery and overdue schedules
               |
-              | signed HTTP read + idempotent signed write-back
+              | HMAC-verified service-role automation routes
               v
-           Convex HTTP endpoints
+           PostgreSQL receipts and reminder state
 ```
+
+No public tunnel is required locally. Next.js reaches n8n through the host loopback address; n8n reaches Next.js through `host.docker.internal`.
 
 ## 2. Responsibilities
 
 ### Next.js / TypeScript
 
-- Public, authenticated, and admin views using App Router.
-- Prefer server components by default; use client components only where interaction requires them.
-- UI reflects authorization but is never the authorization boundary.
+- Renders the public, authenticated, and admin experiences using App Router.
+- Keeps the existing client-side product interactions and adds Supabase session state.
+- Refreshes Auth cookies in `src/middleware.ts`; middleware is session plumbing, not the authorization boundary.
+- Uses request-scoped server clients for loan mutation route handlers.
+- Dispatches every committed loan notification, including approval auto-rejections.
+- Exposes HMAC-verified `/api/automation/*` handlers for n8n.
 
-### Clerk
+### Supabase Auth
 
-- Authenticates users and issues identity tokens.
-- Convex verifies identity server-side.
-- Initial admins come only from the server-side `ADMIN_CLERK_USER_IDS` allowlist.
+- Provides email/password sign-up, sign-in, persistent sessions, and sign-out.
+- Creates a profile through an `auth.users` trigger at registration.
+- Supplies `auth.uid()` to PostgreSQL RLS and RPC functions; client-supplied user ids are never trusted.
+- The admin allowlist is synchronized only by the controlled `bootstrap:admin` script.
 
-### Convex
+### PostgreSQL
 
-- Queries for scoped reads; mutations for transactional writes; actions for outbound HTTP.
-- Enforces identity, ownership, role, state-transition, and listing-availability invariants.
-- Stores users, listings, loans, loan events, global settings, and automation receipts.
-- Exposes signed HTTP endpoints required by the overdue workflow.
-- Remains the single source of truth for reminder configuration.
+Stores six business tables:
+
+- `profiles`
+- `listings`
+- `loans`
+- `loan_events`
+- `app_settings`
+- `automation_receipts`
+
+Versioned migrations define constraints, indexes, functions, grants, RLS, and the Realtime publication. `api.auto_expose_new_tables=false` prevents accidental Data API exposure.
 
 ### n8n
 
-- Runs locally in Docker.
-- Handles request notifications and scheduled overdue reminders.
-- Reads one policy snapshot per scheduled run.
-- Writes mock notifications and reminder receipts.
-- Implements retries and a visible error workflow.
-- Stores secrets in credentials or environment variables, never in exported JSON.
+- Receives immediate signed loan notifications.
+- Recovers committed but unreceipted notification events every ten minutes.
+- Runs daily overdue reminders with `daily` or `once` policy filtering.
+- Writes mock notification/reminder logs and deterministic receipts.
+- Retries configured HTTP failures and reports failures to the shared error workflow.
 
-### Tunnel
+## 3. Read and authorization model
 
-A local tunnel is required only for cloud Convex to reach local n8n. Its public URL does not establish trust; HMAC verification and replay-resistant request handling remain mandatory.
-
-## 3. Authorization baseline
-
-| Action | Required server-side identity |
+| Read/action | Enforcement |
 |---|---|
-| Public listing read | Anonymous allowed; owner data excluded |
-| Create/update own listing | Authenticated owner |
-| Request a loan | Authenticated non-owner |
-| Approve/reject | Owner of the requested listing |
-| Cancel pending loan | Borrower |
-| Cancel approved loan | Borrower or lender |
-| Mark returned | Borrower or lender |
-| View personal request views | Only own related records |
-| View all loans | Admin |
-| Soft-delete any listing | Admin |
-| Set Trusted Lender | Admin |
-| Change reminder policy | Admin |
+| Ordered public shelf | `list_public_listings` RPC returns exactly six fields for available, non-deleted rows, newest first |
+| Private listing columns | Denied to `anon` and `authenticated` by explicit column grants; `select=*` fails |
+| Current profile | `get_my_profile` returns own fields or null for anonymous/missing profiles |
+| Own listings | `list_my_listings` derives owner from `auth.uid()` |
+| Borrowing/incoming views | Participant-scoped RPCs return only the caller's loans |
+| Admin lists and settings | Admin RPCs call the non-recursive `is_admin()` helper |
+| Loan/admin writes | Transactional security-definer RPCs with explicit authorization and minimum execute grants |
+| Automation reads/writes | Service-role-only RPCs behind HMAC-verified Next.js handlers |
 
-All protected queries and mutations must also reject anonymous callers and non-participants where applicable.
+RLS is enabled on every exposed base table. Ordinary roles receive no direct table INSERT/UPDATE/DELETE grants, so the state machine cannot be bypassed through PostgREST writes.
 
-## 4. Transactional invariants
+Security-definer functions use a fixed empty `search_path`, fully qualified objects, and explicit `auth.uid()`/role checks. Public execute is revoked before minimal grants are applied.
 
-- Approval verifies listing availability and writes both the loan transition and `unavailable` status atomically.
-- Every valid loan transition writes its audit event in the same mutation.
-- Return/cancellation restores availability only if the listing is live and no other approved loan exists.
-- Soft deletion never erases historical loans or events.
-- A receipt's unique key is the final guard against duplicate automation effects.
+## 4. Loan state and transactional invariants
 
-## 5. Date and reminder semantics
+```text
+requested → approved | rejected | cancelled
+approved  → returnRequested | returned | cancelled
+returnRequested → returned | cancelled
+returned / rejected / cancelled are terminal
+```
 
-- Loan dates are date-only and interpreted in UTC.
-- Overdue is computed at query time; no scheduled status mutation is needed.
-- `daily` permits one reminder per loan per UTC date while overdue.
-- `once` permits one reminder for the loan's overdue period.
-- `lastReminderAt` supports policy filtering; deterministic receipt keys protect retries and concurrent delivery.
+- Pending requests can be cancelled by the borrower and decided by the listing owner.
+- Either participant can cancel an approved or return-requested loan.
+- The borrower requests a return; the lender confirms it or marks an offline return directly.
+- Date-only values use UTC semantics, a one-year start ceiling, and a 90-day span ceiling.
+- A partial unique index prevents duplicate active requests per borrower/listing, including concurrent calls.
+- Approval locks the loan and listing, rechecks availability, and permits only one allocation.
+- True overlapping pending requests are auto-rejected; handoff dates are allowed.
+- Every mutation writes its audit event in the same transaction.
+- Return/cancellation restores availability only when the listing is live and no other approved loan occupies it.
+- Soft deletion hides discovery and new requests while retaining loans and audit history.
+- Every notification, including each auto-rejection, is returned by the committed RPC and dispatched independently by the server.
 
-## 6. Delivery artifacts still to be created
+## 5. Notification durability
 
-- Docker Compose configuration for n8n
-- Exported workflow JSON without secrets
-- Signed automation HTTP endpoints, notification dispatch action, and their tests
-- Live automation verification (round trip, retries, error workflow, replay)
+`loan_events` is the durable event source. `automation_receipts` provides deterministic idempotency keys:
+
+- `notify:{eventId}`
+- `overdue:{loanId}:{utcDate}`
+
+The immediate path dispatches after the business transaction commits. Failure does not roll back the loan or pretend that notification delivery succeeded. Events older than ten minutes without a notification receipt enter the pending recovery query.
+
+The receipt unique key is the final business dedupe guard. No exactly-once mock-log claim is made for an untested concurrent immediate/recovery race.
+
+## 6. Overdue semantics
+
+Overdue is computed from:
+
+```text
+status in (approved, returnRequested) AND endDate < current UTC date
+```
+
+It is not a stored status. The digest returns one global policy snapshot and eligible loans:
+
+- `daily`: at most one reminder per UTC date while overdue;
+- `once`: at most one reminder for the whole overdue period.
+
+`last_reminder_at` supports filtering, while the deterministic receipt is the final idempotency guard.
+
+## 7. Secrets and service-role boundary
+
+- Browser code receives only the publishable/anon key and the user's Auth session.
+- Ordinary reads and business mutations use the user-scoped client.
+- The service-role key is confined to the single automation service-client factory and the local admin bootstrap script.
+- Automation handlers verify HMAC and validate input before creating the service client.
+- HMAC covers `${timestamp}.${rawBody}` with a 300-second acceptance window and timing-safe comparison.
+- Secrets never enter source, workflow exports, screenshots, committed logs, or `NEXT_PUBLIC_` variables.
+
+## 8. Verification layers
+
+1. Deterministic application, mapping, session, and UI contracts plus mutation-red probes.
+2. Real PostgreSQL tests with synthetic GoTrue users and real JWTs for RLS/RPC, concurrency, direct-write denial, and defect probes.
+3. Real anonymous, two-user A/B, admin, responsive, and n8n workflow verification.
+
+See `docs/verification.md` and the dated evidence packs for actual results and remaining boundaries.

@@ -1,8 +1,6 @@
 # Automation slice on Supabase/PostgreSQL — interface and integration notes
 
-> Status: implemented on the `supabase-automation` branch (automation/notification slice of
-> the Supabase port). This document defines interfaces and open integration items; it records
-> no live verification results. Behavioral contract: `docs/features/supabase-notification-contract.md`.
+> Status: implemented and integrated on the `supabase-postgres` branch. This document defines interfaces and integration boundaries; live results belong in `docs/verification.md` and the dated evidence packs. Behavioral contract: `docs/features/supabase-notification-contract.md`.
 
 ## 1. What this slice provides
 
@@ -116,23 +114,15 @@ for (const notification of notifications) {
 - `overdue-reminders.json` policy filter (daily/once via `lastReminderAt`) and bounded
   retries (3 tries, 2 s backoff) are unchanged; `error-handler.json` is unchanged.
 
-## 7. Verified here vs. pending integration
+## 7. Verification pointers
 
-Ran and passing on this branch (2026-12-10):
+The static, unit, live PostgreSQL adapter, and live n8n evidence is indexed in `docs/verification.md`:
 
-- `npx vitest run tests/automation` — 36/36 (golden HMAC vector, canonical payload,
-  dispatch behavior, service-client request shape and error mapping, request
-  verification semantics, all five route exports incl. 401-before-client ordering).
-- `npm test` — 119/119 (includes the pre-existing Convex contract suite).
-- `npm run lint` — clean.
+- §17: automation static/unit slice and independent review;
+- §18: database and live application/database adapter reviews;
+- §19: frontend, browser, and admin reviews;
+- §20: live n8n notifications, replay/signature negatives, overdue policies, outage recovery, retry counts, and restoration.
 
-Pending integration (blocked on the database/frontend slices, **not** verified here):
+The application adapter maps the actual database RPC names, `p_` arguments, timestamp strings, snake_case fields, top-level pending array, and `receipt_id` values into the application wire format. See `src/lib/automation/serviceClient.ts` and `docs/supabase-database.md` for the current exact signatures.
 
-- `npm run typecheck` — this slice adds no errors; `demo/vite.config.ts` fails with a
-  missing `@vitejs/plugin-react` type resolution that already exists at the base commit
-  `7442374` (reproduced in the `lendloop-supabase` worktree). Owner: repo-wide cleanup.
-- Live chain: real `supabase start` + the five RPCs from the database slice, real n8n
-  run of all three workflows, dispatch-outage recovery, replay/wrong-signature/stale
-  rejections against the live endpoints, forced receipt failure with retry count and
-  error-workflow record. To be verified by the follow-up zero-context review session.
-- `.env.example` entries for the variables in §2 (owned by the database/frontend slices).
+The demo package's already-declared dependencies must be installed with `npm install --prefix demo` before root typecheck. The environment template now includes the Supabase, bootstrap, and automation variables listed in §2.

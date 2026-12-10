@@ -18,7 +18,7 @@ Success means that all required behavior is implemented and verified. Bonus feat
 - Tagline: `Borrow what you need. Lend what you don’t.`
 - Read-only listing of available tools with name and category.
 - Public responses must not expose the listing owner.
-- `Sign in to lend or borrow` connects to Clerk.
+- `Sign in to lend or borrow` connects to Supabase Auth.
 
 ### Authenticated users
 
@@ -43,33 +43,33 @@ The admin page must support:
 - Mark or unmark a lender as `Trusted Lender`.
 - Configure the global overdue reminder policy: `daily` or `once`.
 
-Admin authorization must be enforced in Convex functions, not only by hiding UI controls.
+Admin authorization must be enforced by PostgreSQL RLS and transactional RPC functions, not only by hiding UI controls.
 
 ## 3. Confirmed implementation decisions
 
 | Topic | Decision |
 |---|---|
-| Repository | Independent local repository at `C:\dev\projects\lendloop`; publication requires separate approval |
+| Repository | `supabase-postgres` branch of the existing LendLoop repository; `main` preserves the original Clerk/Convex delivery |
 | n8n | Local Docker self-hosting |
-| Clerk / Convex | Free tiers; verify at registration and obtain separate explicit registration approval |
+| Supabase Auth / PostgreSQL | Local Supabase CLI/Docker; hosted accounts and deployment require separate approval |
 | Notifications | Mock log; no real email, Slack, or Discord integration in this scope |
 | Return flow | Borrower requests a return from `approved`; the lender confirms receipt. The lender may still mark returned in one step for an offline return. |
 | Deletion | Soft deletion through `deletedAt`; retain historical loans and audit records |
 | Dates | Date-only values interpreted using UTC |
-| Overdue | Derived later from `status ∈ {approved, returnRequested} AND endDate < current UTC date`; not a stored status and not implemented in this slice |
-| Admin bootstrap | Server-side allowlist from `ADMIN_CLERK_USER_IDS` is the sole source for admin promotion and demotion; no client-side role elevation |
-| Current profile query | `users.current` returns null for anonymous callers and authenticated users without a profile; protected listing functions still reject anonymous callers |
+| Overdue | Derived from `status ∈ {approved, returnRequested} AND endDate < current UTC date`; not a stored status |
+| Admin bootstrap | The controlled `ADMIN_SUPABASE_USER_IDS` bootstrap script synchronizes promotion/demotion when invoked; no client-side role elevation |
+| Current profile query | `get_my_profile` returns null for anonymous callers and authenticated users without a profile; protected listing/loan functions still reject anonymous callers |
 | Loans interface guidance | The loans interface contract must address stable sign-in initialization, visible validation guidance, and clear post-action next steps identified by the role walkthrough |
 | Publication | Only after required behavior, verification, secret/privacy review, and user approval |
 | Formal application | Separate final review and explicit approval |
 
 ## 4. Working data model
 
-Field types and indexes will be finalized in the Convex schema without weakening these invariants.
+Field types, constraints, grants, and indexes are finalized in versioned PostgreSQL migrations without weakening these invariants.
 
-### `users`
+### `profiles`
 
-- `clerkUserId` — unique external identity
+- `id` — UUID referencing `auth.users.id`
 - `role` — `admin | user`
 - `trustedLender` — boolean
 - `displayName`
@@ -103,7 +103,7 @@ Availability is linked to loans:
 Rules:
 
 - Users cannot request their own listing.
-- A borrower may have only one active loan (`requested` / `approved` / `returnRequested`) per listing at a time; re-request is allowed after the previous loan reaches a terminal state. This is enforced in the Convex mutation, not only in the UI.
+- A borrower may have only one active loan (`requested` / `approved` / `returnRequested`) per listing at a time; re-request is allowed after the previous loan reaches a terminal state. This is enforced by the PostgreSQL RPC and a partial unique index, not only in the UI.
 - Multiple borrowers may hold pending requests for one listing. Approving one automatically rejects other pending requests with truly conflicting date windows (overlap), except handoffs where one loan's `endDate` equals another's `startDate`; two requests for the exact same single day always conflict. Non-conflicting requests stay queued, and no second approval can allocate an unavailable listing.
 - The date range must be valid: real UTC dates, start not before today, end on or after start, start at most one year from today, and span at most 90 days (ceilings ruled by the user on 2026-12-03).
 - Every transition validates current state, actor, and resource ownership.
@@ -111,7 +111,7 @@ Rules:
 
 ### `loanEvents`
 
-Stores who changed which loan, when, and from/to which state. Event insertion and the loan transition occur in the same Convex mutation transaction.
+Stores who changed which loan, when, and from/to which state. Event insertion and the loan transition occur in the same PostgreSQL transaction.
 
 ### `appSettings`
 
@@ -153,25 +153,25 @@ returned / rejected / cancelled are terminal
 
 ### Request notifications
 
-- Loan creation and status changes cause Convex to call an n8n webhook.
+- Loan creation and status changes cause the Next.js server to call an n8n webhook after the committed RPC returns the event payload.
 - The relevant user is notified through a mock log.
 - Requests are signed and failures are visible; no silent failure.
 - Repeated delivery must not create duplicate business effects.
 
 ### Overdue reminders
 
-The future n8n contract must treat both `approved` and `returnRequested` as still-borrowed states; a tool whose return is pending is not back in circulation. Overdue computation is not implemented in the current slice.
+The n8n contract treats both `approved` and `returnRequested` as still-borrowed states; a tool whose return is pending is not back in circulation. Overdue is computed at query time rather than stored as a status.
 
 - n8n runs a scheduled workflow daily.
-- n8n obtains the current global policy snapshot and overdue loans through a signed Convex HTTP endpoint.
+- n8n obtains the current global policy snapshot and overdue loans through a signed Next.js automation endpoint.
 - `daily`: at most one reminder per UTC date while overdue.
 - `once`: one reminder for the entire overdue period of a loan.
-- The workflow writes reminder state back to Convex idempotently.
+- The workflow writes reminder state back to PostgreSQL idempotently.
 - Retries and an error workflow are required and must be tested.
 
 ### Bidirectional security
 
-- Convex → n8n and n8n → Convex both use HMAC shared-secret verification or an equivalent signed scheme.
+- Next.js → n8n and n8n → Next.js both use HMAC shared-secret verification with timestamp replay protection.
 - Secrets exist only in environment variables or n8n credentials.
 - Exported workflow JSON must not contain real secrets.
 

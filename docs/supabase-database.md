@@ -210,12 +210,13 @@ policy admits.
 
 ## Tests
 
-- `tests/db/` — live integration suite (46 tests): schema/constraints, public
-  read surface, cross-user/anon/admin RLS, direct-write denial, full loan
-  state machine, date ceilings, conflict/handoff auto-rejection, concurrent
-  approval serialization, audit atomicity, admin actions, bootstrap script
-  promote/demote, automation digest/receipts/pending events. Users are real
-  GoTrue accounts created via the admin API; every user call carries a real
+- `tests/db/` — live integration suite (50 tests): schema/constraints, public
+  read surface and ordered shelf RPC, cross-user/anon/admin RLS, direct-write
+  denial, full loan state machine, date ceilings, conflict/handoff
+  auto-rejection, concurrent approval serialization, audit atomicity, admin
+  actions, bootstrap script promote/demote, automation digest/receipts/pending
+  events, and the live application automation adapter. Users are real GoTrue
+  accounts created via the admin API; every user call carries a real
   GoTrue-issued JWT through PostgREST/RPC. Nothing is mocked.
 - `tests/db-mutation/` — defect probes P1–P5: each opens one hole (RLS policy,
   RPC owner check, profile self-update grant, duplicate-active guards,

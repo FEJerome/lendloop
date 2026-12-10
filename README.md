@@ -2,61 +2,112 @@
 
 > Borrow what you need. Lend what you don’t.
 
-LendLoop is a neighborhood tool-lending application built as a full-stack take-home assignment. The repository is currently in its local implementation phase and is not yet public.
+LendLoop is a neighborhood tool-lending application built as a full-stack take-home assignment. The `supabase-postgres` branch contains the Supabase/PostgreSQL implementation. The original Clerk/Convex delivery remains on `main`.
 
-## Planned stack
+## Stack
 
-- Next.js and TypeScript
-- Clerk for authentication
-- Convex for data, server functions, and authorization
-- Self-hosted n8n for request notifications and overdue reminders
+- Next.js App Router and TypeScript
+- Supabase Auth with cookie-based browser/server sessions
+- PostgreSQL with versioned SQL migrations
+- Row-level security, explicit grants, and transactional RPC functions
+- Self-hosted n8n for request notifications, recovery, overdue reminders, and error handling
 - HMAC-signed automation requests and mock notification logs
 
 ## Documentation
 
 - [Requirements and scope](docs/requirements.md)
-- [Loans task-level contract](docs/features/loans-contract-draft.md)
-- [Planned architecture](docs/architecture.md)
+- [Architecture, authorization, and state](docs/architecture.md)
+- [Supabase/PostgreSQL implementation contract](docs/features/supabase-postgres-port.md)
+- [Notification and automation contract](docs/features/supabase-notification-contract.md)
+- [Database maintainer guide](docs/supabase-database.md)
+- [Automation integration guide](docs/automation-supabase.md)
 - [Verification record](docs/verification.md)
 - [Production notes and known gaps](docs/production-notes.md)
 - [Contributing and verification commands](CONTRIBUTING.md)
 - [AI usage and human review](AI-USAGE.md)
 
-## Setup
+## Local setup
 
-Requires Node.js 20.9 or later and npm.
+### Prerequisites
+
+- Node.js 24 or later and npm
+- Docker Desktop
+- Supabase CLI 3.5 or later (the commands below use `npx supabase@latest`)
+- Chrome for the real-browser suites
+
+### Install and start Supabase
 
 ```bash
 npm install
-npm run dev
+npm install --prefix demo   # required before root typecheck includes demo/vite.config.ts
+npx supabase@latest start
+npx supabase@latest db reset
 ```
 
-Open `http://localhost:3000`.
-
-The current milestone includes Clerk sign-up/sign-in, Convex user profiles, live public listings, owner-scoped personal listings, category filters, a responsive authenticated listing form, and the loans workflow: requests, approval/rejection, cancellation, return, participant-scoped request views, listing allocation, audit events, and frontend/backend UTC date validation. Create `.env.local` from `.env.example` with your own development Clerk and Convex values, then run `npx convex dev` in another terminal before `npm run dev`. For non-interactive deploy-key workflows, keep credentials in a separate ignored `.env.convex.local` and use `npx convex dev --env-file .env.convex.local --tail-logs disable`.
-
-The current implementation uses Next.js 15.5.29 and Clerk Core 3. Verify it with:
+Create `.env.local` from `.env.example` and fill it with **local** values from:
 
 ```bash
-npm run lint
-npm run typecheck
-npm run build
+npx supabase@latest status -o json
 ```
+
+The browser receives only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. `SUPABASE_SERVICE_ROLE_KEY` is server-only and is used by HMAC-verified automation handlers and the local admin bootstrap script. Never commit `.env.local` or hosted secrets.
+
+To synchronize the local admin allowlist, set comma-separated auth user UUIDs in `ADMIN_SUPABASE_USER_IDS` and run:
+
+```bash
+npm run bootstrap:admin
+```
+
+The script synchronizes promotion and demotion when invoked; it does not run on every request.
+
+### Start the application
+
+```bash
+npm run dev -- --hostname 127.0.0.1 --port 3000
+```
+
+Open `http://127.0.0.1:3000`. Local development uses synthetic email/password users only.
+
+### Start n8n
+
+```bash
+docker compose --env-file .env.local up -d
+```
+
+Open `http://127.0.0.1:5678`, create a local synthetic owner, and import the three JSON files from `automation/workflows/`:
+
+1. Request notifications
+2. Overdue reminders
+3. Error handler
+
+Set the two business workflows' **Settings → Error workflow** to the imported error handler. Activate request notifications and overdue reminders. The error-only workflow remains linked but does not need independent activation.
+
+Next.js calls n8n over the host loopback address; n8n calls Next.js through `host.docker.internal`. No public tunnel is required.
 
 ## Verification
 
-Run deterministic contract tests without external services:
+Deterministic application and frontend checks:
 
 ```bash
 npm test
 npm run test:mutations
+npm run lint
+npm run typecheck
+npm run build
+npm audit
 ```
-
-The mutation runner copies the relevant source into ignored `test-results/` directories and proves that each defect probe registered in `scripts/verify-mutations.mjs` makes its targeted contract fail with a defect-specific assertion signature. It does not modify the implementation under test.
 
 Stop the development server before running `npm run build`; do not let a production build and an active development server share the same `.next` directory.
 
-Additional live checks and their environment prerequisites are documented in [docs/verification.md](docs/verification.md):
+Real local PostgreSQL checks require the Supabase stack and configured `.env.local`:
+
+```bash
+npm run test:db
+npm run test:db:mutation
+npm run test:db   # confirm probe restoration
+```
+
+Live anonymous and browser checks:
 
 ```bash
 npm run verify:live:anonymous
@@ -64,29 +115,17 @@ npm run verify:browser
 npm run verify:loans
 ```
 
-The live anonymous check requires development values in `.env.local`. Browser verification requires the running app and signed-in Chrome CDP endpoints; anonymous checks use an isolated incognito context and never clear the existing session. Public-safe evidence is indexed in [the identity/listing baseline evidence pack](docs/evidence/2026-11-25-verification-baseline/index.md) and [the loans evidence pack](docs/evidence/2026-11-25-loans/index.md).
+The browser suites use synthetic users and isolated Chrome CDP endpoints. They never clear real sessions or broadly delete historical data. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/verification.md](docs/verification.md) for prerequisites, evidence, current results, and live n8n coverage.
 
-## n8n automation
+## Security shape
 
-Two self-hosted n8n workflows implement request notifications and daily overdue reminders, per [the automation contract](docs/features/automation-contract-draft.md): bidirectional HMAC-SHA256 signatures with replay protection, deterministic idempotent receipt keys (`notify:{eventId}`, `overdue:{loanId}:{utcDate}`), `daily`/`once` policy filtering, bounded retries, and a visible error workflow. Notifications are mock log files by design.
-
-```bash
-# env required: LENDLOOP_AUTOMATION_HMAC_SECRET and NEXT_PUBLIC_CONVEX_SITE_URL
-# (export them or run with --env-file; see .env.example)
-docker compose --env-file .env.local up -d
-```
-
-Open `http://127.0.0.1:5678`, import the three JSON files from `automation/workflows/` (request notifications, overdue reminders, error handler), link each main workflow's **Settings → Error workflow** to the imported error handler (n8n reassigns ids on import), and activate them. Mock logs land in the gitignored `automation-log/` directory. The exported JSON contains no secrets — only environment-variable references.
-
-The Convex **backend** needs its own copy of the automation env (values in `.env.local` only reach Next.js, never Convex functions):
-
-```bash
-npx convex env set LENDLOOP_AUTOMATION_HMAC_SECRET <shared-secret>
-npx convex env set N8N_WEBHOOK_BASE_URL <tunnel-or-local-base-url>
-```
-
-Cloud Convex reaches local n8n through a tunnel; keep HMAC verification on — the tunnel URL itself is not a trust boundary. Without these two backend values the notification action throws loudly and the signed endpoints return 500 by design (never a silent bypass).
+- Public listing reads return exactly six approved fields through an ordered RPC; private owner and timestamp columns are not publicly granted.
+- Every exposed table has RLS and explicit grants. Ordinary direct table writes are denied.
+- Loan and admin mutations run through transactional RPCs that recheck the caller, role, ownership, current state, and resource invariants.
+- Approval locks the loan and listing, prevents double allocation, resolves real conflicts, and writes audit events atomically.
+- Notification-producing mutations return every committed event, including automatic rejections. Dispatch failure leaves a recoverable event; `notify:{eventId}` receipts deduplicate immediate and recovery delivery.
+- The service-role key never enters the browser or ordinary user mutation paths.
 
 ## Delivery boundaries
 
-The assignment itself does not specify a submission countdown. The internal 24-hour implementation budget is self-imposed and must not be presented as a requirement from the assignment or as a claim that all planning and delivery took only 24 hours.
+This repository is a locally verifiable full-stack implementation, not a claim of real production users, production incident history, hosted Supabase operations, or GDPR/HIPAA compliance. See [production notes](docs/production-notes.md) for the remaining production work.

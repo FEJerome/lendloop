@@ -1,52 +1,78 @@
 # Contributing to LendLoop
 
-Thanks for your interest. This document explains how to set up, verify, and propose changes safely.
+Thanks for helping keep the Supabase/PostgreSQL implementation reproducible and reviewable.
 
 ## Prerequisites
 
-- Node.js 20.9+ and npm
-- A free [Clerk](https://clerk.com) development instance and a free [Convex](https://convex.dev) dev deployment
-- Chrome (for the real-browser verification suites)
+- Node.js 24+ and npm
+- Docker Desktop
+- Supabase CLI 3.5+ (via `npx supabase@latest`)
+- Chrome for real-browser verification
 
 ## Setup
 
 ```bash
 npm install
+npm install --prefix demo
+npx supabase@latest start
+npx supabase@latest db reset
 cp .env.example .env.local
-# Fill in Clerk publishable/secret keys and the Convex URL (see README.md)
-npx convex dev --once        # push functions to your dev deployment
+npx supabase@latest status -o json   # fill only local values into .env.local
+npm run bootstrap:admin              # when ADMIN_SUPABASE_USER_IDS is configured
 npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
-Never commit `.env*` files, tokens, session data, or browser profiles. `git check-ignore` should cover them; if in doubt, do not add the file.
+Never commit `.env*`, tokens, session data, browser profiles, or local database exports. `git check-ignore` should cover local secrets; if in doubt, do not add the file.
+
+For n8n, run `docker compose --env-file .env.local up -d`, import the three workflow JSON files through the local UI, link the error workflow, and activate the two business workflows. No public tunnel is needed locally.
 
 ## Verification commands
 
-Run everything before proposing a change. Numbers in `docs/verification.md` always come from the latest actual run, never from plans.
+Run the relevant checks before proposing a change. Numbers in `docs/verification.md` must come from actual output, never from plans.
 
 ```bash
-npm test                      # deterministic Convex contract tests
-npm run test:mutations        # mutation-red proofs: each probe must fail its target test
+npm test                      # deterministic application/frontend contracts
+npm run test:mutations        # frontend defect probes; every probe must fail its target test
 npm run lint
-npm run typecheck
-npm run build                 # stop the dev server first; never share .next with a running dev
+npm run typecheck             # demo dependencies must also be installed
+npm run build                 # stop dev first; never share .next with a running dev server
 npm audit
-npm run verify:live:anonymous # anonymous public API + protected-call negatives (needs .env.local)
-npm run verify:browser        # signed-in baseline (needs Chrome CDP on port 17359)
-npm run verify:loans          # real two-user A/B flow (needs two signed-in Chrome CDP endpoints)
 ```
 
-Browser rules for the live suites: never clear cookies/sessions, never close the persistent browsers, never delete fixtures or historical loans broadly, and keep the `Walkthrough A Hammer` manual records untouched. Fixture reset is limited to active loans on `Test Cordless Drill` and `Ab`.
+Real local PostgreSQL/Supabase:
+
+```bash
+npm run test:db               # real GoTrue users/JWTs, RLS, RPC, concurrency, application adapter
+npm run test:db:mutation      # database defect probes; mutates and restores only the local test stack
+npm run test:db               # prove probe restoration
+```
+
+Live browser checks:
+
+```bash
+npm run verify:live:anonymous # public field whitelist + anonymous/protected-call negatives
+npm run verify:browser        # anonymous and signed-in baseline, desktop/mobile
+npm run verify:loans          # real two-user request, decisions, returns, navigation, and responsive checks
+```
+
+Browser suites use isolated synthetic users/contexts. Never clear real cookies or sessions, never close persistent browsers, and never delete fixtures or historical loans broadly. New destructive probes must be limited to the operator's own synthetic objects and use normal business transitions for cleanup whenever possible.
 
 ## Change discipline
 
-- **Function-level authorization is mandatory.** Hiding a control in the UI is never an authorization check; every protected Convex function needs a cross-user or privilege-escalation negative test.
-- New behavior needs deterministic contracts first, then live evidence. A happy path never replaces negative-path tests.
-- Failed or skipped checks stay visible in the evidence until rerun; do not delete failing `test-results` to make a run look green.
-- Documentation numbers are updated only from real command output, with evidence paths (`test-results/...` and `docs/evidence/...`).
-- `src/middleware.ts` carries the Clerk same-URL continuation contract; do not modify it without an explicit decision record.
+- **RLS/RPC authorization is mandatory.** Hiding a control is never an authorization check. New protected behavior needs anonymous, cross-user, and privilege-escalation negatives as applicable.
+- Keep public listing responses at exactly the six approved fields. Do not grant `owner_id`, `deleted_at`, or `created_at` merely to make client rendering easier; use a controlled RPC for ordering.
+- Ordinary business requests use user-scoped clients. Never import the automation service-role factory into a browser or ordinary user mutation path.
+- Every security-definer function needs a fixed `search_path`, fully qualified objects, explicit caller/role checks, and minimum execute grants.
+- Loan transitions, listing allocation, conflicting decisions, and audit events must remain atomic. Approval must preserve row locking and double-allocation prevention.
+- Every committed notification, including approval auto-rejections, must be dispatched independently. Dispatch failure must leave a recoverable event rather than a false delivery claim.
+- New behavior needs deterministic contracts first, then real database/browser evidence. A happy path never replaces negative-path tests.
+- Failed or skipped checks stay visible in evidence until rerun; do not delete failing results to make a run look green.
+- Update documentation numbers only from real command output with evidence paths.
+- `src/middleware.ts` is session plumbing, not authorization. Change it only with an explicit contract and regression checks.
 
-## Commits and pull requests
+## Commits and review
 
-- Keep commits scoped and explain the user-visible behavior and the verification evidence in the message.
-- Publication (making the repository public), deployment, and any use of the project in a formal job application are separate approvals by the repository owner — do not perform them in a PR.
+- Keep commits scoped and explain behavior plus actual verification in the message.
+- Database, authorization, multi-file application, and automation changes require implementation self-check followed by independent re-review.
+- Visible UI changes also require an owner visual walkthrough before final presentation.
+- Pushing branches, hosted deployment, making the implementation public, and using it in a formal job application are separate owner approvals.

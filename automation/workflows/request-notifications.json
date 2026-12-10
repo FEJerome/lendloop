@@ -13,7 +13,10 @@
       "name": "Notify webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [0, 0],
+      "position": [
+        0,
+        0
+      ],
       "webhookId": "lendloop-notify"
     },
     {
@@ -24,18 +27,29 @@
       "name": "Verify signature",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [220, 0]
+      "position": [
+        220,
+        0
+      ]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
           "conditions": [
             {
               "id": "authentic",
               "leftValue": "={{ $json.ok }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -46,42 +60,56 @@
       "name": "Authentic?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [440, 0]
+      "position": [
+        440,
+        0
+      ]
     },
     {
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ error: $json.reason }) }}",
-        "options": { "responseCode": 401 }
+        "options": {
+          "responseCode": 401
+        }
       },
       "id": "respond-401",
       "name": "Reject 401",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
-      "position": [660, 200]
+      "position": [
+        660,
+        200
+      ]
     },
     {
       "parameters": {
         "operation": "write",
-        "fileName": "/automation-log/notifications.log",
+        "fileName": "={{ $json.logFile }}",
         "dataPropertyName": "logLine",
-        "options": { "append": true }
+        "options": {}
       },
       "id": "mock-log",
       "name": "Mock notification log",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
-      "position": [1760, 200]
+      "position": [
+        1760,
+        200
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// One mock log line plus the signed receipt for the application.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ eventId: $json.eventId, loanId: $json.loanId, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nconst logLine = `${new Date().toISOString()} notify event=${$json.eventId} type=${$json.type} listing=${JSON.stringify($json.listingName)} message=${JSON.stringify($json.message)}\\n`;\nreturn [{ json: {\n  eventId: $json.eventId,\n  fromWebhook: $json.fromWebhook === true,\n  logLine,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n}, binary: {\n  logLine: { data: Buffer.from(logLine, 'utf8').toString('base64'), mimeType: 'text/plain', fileName: 'notifications.log' },\n} }];"
+        "jsCode": "// One mock log line plus the signed receipt for the application.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ eventId: $json.eventId, loanId: $json.loanId, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nconst logFile = `/automation-log/notify-${$json.eventId}.log`;\nconst logLine = `${new Date().toISOString()} notify event=${$json.eventId} type=${$json.type} listing=${JSON.stringify($json.listingName)} message=${JSON.stringify($json.message)}\\n`;\nreturn [{ json: {\n  eventId: $json.eventId,\n  fromWebhook: $json.fromWebhook === true,\n  logLine,\n  logFile,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n}, binary: {\n  logLine: { data: Buffer.from(logLine, 'utf8').toString('base64'), mimeType: 'text/plain', fileName: `notify-${$json.eventId}.log` },\n} }];"
       },
       "id": "sign-receipt",
       "name": "Sign receipt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [660, 0]
+      "position": [
+        660,
+        0
+      ]
     },
     {
       "parameters": {
@@ -91,7 +119,10 @@
       "name": "Sign receipt lookup",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [880, 0]
+      "position": [
+        880,
+        0
+      ]
     },
     {
       "parameters": {
@@ -99,8 +130,14 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.lookupTimestamp }}" },
-            { "name": "x-lendloop-signature", "value": "={{ $json.lookupSignature }}" }
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.lookupTimestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.lookupSignature }}"
+            }
           ]
         },
         "options": {}
@@ -109,7 +146,10 @@
       "name": "Get notification receipt state",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1100, 0],
+      "position": [
+        1100,
+        0
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
@@ -122,18 +162,29 @@
       "name": "Merge receipt lookup",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1320, 0]
+      "position": [
+        1320,
+        0
+      ]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
           "conditions": [
             {
               "id": "receipt-exists",
               "leftValue": "={{ $json.receiptExists }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -144,7 +195,10 @@
       "name": "Receipt already exists?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1540, 0]
+      "position": [
+        1540,
+        0
+      ]
     },
     {
       "parameters": {
@@ -153,9 +207,18 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "content-type", "value": "application/json" },
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
-            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" }
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
           ]
         },
         "sendBody": true,
@@ -168,7 +231,10 @@
       "name": "Post notification receipt",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1980, 0],
+      "position": [
+        1980,
+        0
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
@@ -176,13 +242,21 @@
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
           "conditions": [
             {
               "id": "from-webhook",
               "leftValue": "={{ $('Sign receipt').item.json.fromWebhook }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -193,7 +267,10 @@
       "name": "Webhook caller?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [2200, 0]
+      "position": [
+        2200,
+        0
+      ]
     },
     {
       "parameters": {
@@ -205,13 +282,19 @@
       "name": "Respond 200",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
-      "position": [2420, -80]
+      "position": [
+        2420,
+        -80
+      ]
     },
     {
       "parameters": {
         "rule": {
           "interval": [
-            { "field": "minutes", "minutesInterval": 10 }
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
           ]
         }
       },
@@ -219,7 +302,10 @@
       "name": "Pending sweep 10min",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [0, 400]
+      "position": [
+        0,
+        400
+      ]
     },
     {
       "parameters": {
@@ -229,7 +315,10 @@
       "name": "Sign pending request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [220, 400]
+      "position": [
+        220,
+        400
+      ]
     },
     {
       "parameters": {
@@ -237,8 +326,14 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
-            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" }
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
           ]
         },
         "options": {}
@@ -247,7 +342,10 @@
       "name": "Get pending notifications",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [440, 400],
+      "position": [
+        440,
+        400
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
@@ -260,37 +358,190 @@
       "name": "Split pending list",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [660, 400]
+      "position": [
+        660,
+        400
+      ]
     }
   ],
   "connections": {
-    "Notify webhook": { "main": [[{ "node": "Verify signature", "type": "main", "index": 0 }]] },
-    "Verify signature": { "main": [[{ "node": "Authentic?", "type": "main", "index": 0 }]] },
+    "Notify webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Authentic?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Authentic?": {
       "main": [
-        [{ "node": "Sign receipt", "type": "main", "index": 0 }],
-        [{ "node": "Reject 401", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Sign receipt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Pending sweep 10min": { "main": [[{ "node": "Sign pending request", "type": "main", "index": 0 }]] },
-    "Sign pending request": { "main": [[{ "node": "Get pending notifications", "type": "main", "index": 0 }]] },
-    "Get pending notifications": { "main": [[{ "node": "Split pending list", "type": "main", "index": 0 }]] },
-    "Split pending list": { "main": [[{ "node": "Sign receipt", "type": "main", "index": 0 }]] },
-    "Sign receipt": { "main": [[{ "node": "Sign receipt lookup", "type": "main", "index": 0 }]] },
-    "Sign receipt lookup": { "main": [[{ "node": "Get notification receipt state", "type": "main", "index": 0 }]] },
-    "Get notification receipt state": { "main": [[{ "node": "Merge receipt lookup", "type": "main", "index": 0 }]] },
-    "Merge receipt lookup": { "main": [[{ "node": "Receipt already exists?", "type": "main", "index": 0 }]] },
+    "Pending sweep 10min": {
+      "main": [
+        [
+          {
+            "node": "Sign pending request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign pending request": {
+      "main": [
+        [
+          {
+            "node": "Get pending notifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get pending notifications": {
+      "main": [
+        [
+          {
+            "node": "Split pending list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split pending list": {
+      "main": [
+        [
+          {
+            "node": "Sign receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign receipt": {
+      "main": [
+        [
+          {
+            "node": "Sign receipt lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign receipt lookup": {
+      "main": [
+        [
+          {
+            "node": "Get notification receipt state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get notification receipt state": {
+      "main": [
+        [
+          {
+            "node": "Merge receipt lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge receipt lookup": {
+      "main": [
+        [
+          {
+            "node": "Receipt already exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Receipt already exists?": {
       "main": [
-        [{ "node": "Post notification receipt", "type": "main", "index": 0 }],
-        [{ "node": "Mock notification log", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Post notification receipt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mock notification log",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Mock notification log": { "main": [[{ "node": "Post notification receipt", "type": "main", "index": 0 }]] },
-    "Post notification receipt": { "main": [[{ "node": "Webhook caller?", "type": "main", "index": 0 }]] },
+    "Mock notification log": {
+      "main": [
+        [
+          {
+            "node": "Post notification receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post notification receipt": {
+      "main": [
+        [
+          {
+            "node": "Webhook caller?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Webhook caller?": {
       "main": [
-        [{ "node": "Respond 200", "type": "main", "index": 0 }],
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ],
         []
       ]
     }

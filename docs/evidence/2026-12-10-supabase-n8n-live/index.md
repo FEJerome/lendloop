@@ -55,7 +55,7 @@ A temporary, uncommitted local endpoint returned HTTP 500 only for the reminder-
 
 The linked Error Handler recorded the failed reminder node for those executions. n8n's serialized `runData` retains the final failed node attempt, so the endpoint's request log is the direct attempt-count evidence.
 
-An earlier HTTP 404 injection produced a visible failure but was not retried in this n8n runtime; HTTP 500 was therefore used to verify the configured retry behavior rather than claiming that every 4xx is retried.
+An earlier HTTP 404 injection produced a visible failure, but no per-request attempt log was retained, so this document does not claim whether that 404 was retried. The preserved HTTP 500 attempt log is the direct evidence for the configured three-attempt behavior.
 
 ## Restoration and cleanup
 
@@ -66,6 +66,20 @@ An earlier HTTP 404 injection produced a visible failure but was not retried in 
 - Three overdue synthetic loans were returned and the pending-recovery request was cancelled through normal business transitions.
 - The Error Handler remains linked as the error workflow but is not independently activated, avoiding the n8n activation warning that an error-only workflow has no ordinary trigger.
 
+## Independent findings and remediation
+
+The first independent live review confirmed the production chain but blocked on two issues:
+
+1. **Mock-log duplication after receipt failure.** The aggregated append-only logs allowed a failed receipt write to produce multiple entries for one deterministic key. The workflows now write one deterministic file per notification event and per loan/UTC-day reminder. Recovery overwrites the same file instead of appending.
+2. **Stale generated retry route.** The temporary fault route was removed from source, but `.next` still referenced it and the source directory remained empty. The generated `.next` directory and empty source directory were removed, followed by a successful typecheck.
+
+A real receipt-500 probe was then run twice against the same overdue fixture. Both runs left exactly one line in the deterministic reminder file and zero receipts. After restoring the correct receipt URL, a successful run still had one line and exactly one receipt:
+
+- `deterministic-log-failure-result.json`
+- `deterministic-log-restored-result.json`
+
+The fixture was returned through the normal state machine, the temporary route and empty directory were removed, and the static suite increased to **94/94** with **18/18** frontend defect probes, lint, and typecheck passing. `tests/automation/workflows.test.ts` pins the deterministic-file contract for both workflows.
+
 ## Independent-review boundary
 
-These are implementation-session live results and raw local evidence. A separate zero-context review must still inspect the workflow configuration and independently probe the live routes before this slice is called independently PASS.
+These are implementation-session live results and remediation evidence. A final focused zero-context re-review must confirm the deterministic-log failure proof and the cleaned typecheck before this slice is called independently PASS.

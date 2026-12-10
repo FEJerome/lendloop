@@ -109,8 +109,10 @@ for (const notification of notifications) {
   executions (a `respondToWebhook` node would fail in scheduled runs).
 - Idempotency is unchanged: receipt existence precheck suppresses duplicate mock-log
   writes; `notify:{eventId}` / `overdue:{loanId}:{utcDate}` unique receipt keys are the
-  final business dedupe guard. No exactly-once claim is made for concurrent immediate +
-  sweep delivery of the mock log.
+  final business dedupe guard. Mock files are deterministic per event or per
+  loan/UTC date, so a receipt failure followed by recovery overwrites the same file
+  rather than appending a duplicate. No exactly-once claim is made for concurrent
+  immediate + sweep delivery beyond that deterministic-file and receipt behavior.
 - `overdue-reminders.json` policy filter (daily/once via `lastReminderAt`) and bounded
   retries (3 tries, 2 s backoff) are unchanged; `error-handler.json` is unchanged.
 

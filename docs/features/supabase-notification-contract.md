@@ -65,6 +65,7 @@ The receipt unique key is the final guard against duplicate business effects. Co
 - Signature and timestamp verification precede all business effects.
 - Receipt existence is checked before mock logging.
 - New events are logged and receipted idempotently; replays do not repeat business effects.
+- Each notification writes one deterministic mock file per event; each overdue reminder writes one deterministic file per loan and UTC date. Retries and recovery overwrite the same file instead of appending duplicate entries, including when receipt writing fails after the mock write.
 - A scheduled recovery branch reads pending notifications and feeds the same receipt/log path.
 - Bounded retries and the shared error workflow remain enabled.
 

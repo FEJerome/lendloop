@@ -6,7 +6,12 @@
       "parameters": {
         "rule": {
           "interval": [
-            { "field": "days", "daysInterval": 1, "triggerAtHour": 6, "triggerAtMinute": 0 }
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 6,
+              "triggerAtMinute": 0
+            }
           ]
         }
       },
@@ -14,7 +19,10 @@
       "name": "Daily 06:00 UTC",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [0, 0]
+      "position": [
+        0,
+        0
+      ]
     },
     {
       "parameters": {
@@ -24,7 +32,10 @@
       "name": "Sign digest request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [220, 0]
+      "position": [
+        220,
+        0
+      ]
     },
     {
       "parameters": {
@@ -32,8 +43,14 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
-            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" }
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
           ]
         },
         "options": {}
@@ -42,7 +59,10 @@
       "name": "Get overdue digest",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [440, 0],
+      "position": [
+        440,
+        0
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
@@ -55,30 +75,39 @@
       "name": "Policy filter (daily/once)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [660, 0]
+      "position": [
+        660,
+        0
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// Mock reminder log line plus the signed receipt, one per loan.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ loanId: $json.loanId, utcDate: $json.utcDate, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nconst logLine = `${new Date().toISOString()} reminder loan=${$json.loanId} listing=${JSON.stringify($json.listingName)} borrower=${JSON.stringify($json.borrowerDisplayName)} endDate=${$json.endDate} mode=${$json.mode}\\n`;\nreturn [{ json: {\n  ...($json),\n  logLine,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n}, binary: {\n  logLine: { data: Buffer.from(logLine, 'utf8').toString('base64'), mimeType: 'text/plain', fileName: 'reminders.log' },\n} }];"
+        "jsCode": "// Mock reminder log line plus the signed receipt, one per loan.\nconst crypto = require('crypto');\nconst secret = $env.LENDLOOP_AUTOMATION_HMAC_SECRET;\nconst receiptBody = JSON.stringify({ loanId: $json.loanId, utcDate: $json.utcDate, result: 'logged' });\nconst now = Math.floor(Date.now() / 1000);\nconst signature = crypto.createHmac('sha256', secret).update(`${now}.${receiptBody}`).digest('hex');\nconst logFile = `/automation-log/reminder-${$json.loanId}-${$json.utcDate}.log`;\nconst logLine = `${new Date().toISOString()} reminder loan=${$json.loanId} listing=${JSON.stringify($json.listingName)} borrower=${JSON.stringify($json.borrowerDisplayName)} endDate=${$json.endDate} mode=${$json.mode}\\n`;\nreturn [{ json: {\n  ...($json),\n  logLine,\n  logFile,\n  receiptBody,\n  signature,\n  timestamp: String(now),\n}, binary: {\n  logLine: { data: Buffer.from(logLine, 'utf8').toString('base64'), mimeType: 'text/plain', fileName: `reminder-${$json.loanId}-${$json.utcDate}.log` },\n} }];"
       },
       "id": "sign-reminder-receipt",
       "name": "Sign reminder receipt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [880, 0]
+      "position": [
+        880,
+        0
+      ]
     },
     {
       "parameters": {
         "operation": "write",
-        "fileName": "/automation-log/reminders.log",
+        "fileName": "={{ $json.logFile }}",
         "dataPropertyName": "logLine",
-        "options": { "append": true }
+        "options": {}
       },
       "id": "mock-reminder-log",
       "name": "Mock reminder log",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
-      "position": [1100, 0]
+      "position": [
+        1100,
+        0
+      ]
     },
     {
       "parameters": {
@@ -87,9 +116,18 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "content-type", "value": "application/json" },
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
-            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" }
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
           ]
         },
         "sendBody": true,
@@ -102,19 +140,82 @@
       "name": "Post reminder receipt",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1320, 0],
+      "position": [
+        1320,
+        0
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
     }
   ],
   "connections": {
-    "Daily 06:00 UTC": { "main": [[{ "node": "Sign digest request", "type": "main", "index": 0 }]] },
-    "Sign digest request": { "main": [[{ "node": "Get overdue digest", "type": "main", "index": 0 }]] },
-    "Get overdue digest": { "main": [[{ "node": "Policy filter (daily/once)", "type": "main", "index": 0 }]] },
-    "Policy filter (daily/once)": { "main": [[{ "node": "Sign reminder receipt", "type": "main", "index": 0 }]] },
-    "Sign reminder receipt": { "main": [[{ "node": "Mock reminder log", "type": "main", "index": 0 }]] },
-    "Mock reminder log": { "main": [[{ "node": "Post reminder receipt", "type": "main", "index": 0 }]] }
+    "Daily 06:00 UTC": {
+      "main": [
+        [
+          {
+            "node": "Sign digest request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign digest request": {
+      "main": [
+        [
+          {
+            "node": "Get overdue digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get overdue digest": {
+      "main": [
+        [
+          {
+            "node": "Policy filter (daily/once)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Policy filter (daily/once)": {
+      "main": [
+        [
+          {
+            "node": "Sign reminder receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign reminder receipt": {
+      "main": [
+        [
+          {
+            "node": "Mock reminder log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock reminder log": {
+      "main": [
+        [
+          {
+            "node": "Post reminder receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
   "settings": {
     "executionOrder": "v1",
